@@ -75,6 +75,19 @@ mv "$tmp/seed.backup.tar" "$tmp/seed.tar"
 seed_home
 test "$(cat "$tmp/home/.dev-dotfiles-seed-version")" = 'image-v3:sha256-v3'
 
+# Verify the bundled Codex defaults, including copy-friendly terminal scrollback.
+python3 - "$here/skel/.codex/config.toml" <<'PY'
+import sys
+import tomllib
+
+with open(sys.argv[1], "rb") as config_file:
+    config = tomllib.load(config_file)
+assert config["model"] == "gpt-6.2-sol"
+assert config["model_reasoning_effort"] == "high"
+assert config["tui"]["alternate_screen"] == "never"
+assert config["tui"]["raw_output_mode"] is True
+PY
+
 # Verify the bundled model; actual startup replacement is tested in dind.yml.
 agy_settings="$here/skel/.gemini/antigravity-cli/settings.json"
 jq -e '.model == "Orchestrator (Neon)" and
