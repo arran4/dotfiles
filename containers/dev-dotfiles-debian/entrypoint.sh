@@ -164,6 +164,13 @@ fi
 # Add missing image defaults without overwriting user customizations.
 (umask 077; rsync -r --ignore-existing /usr/local/share/dev-dotfiles-debian/skel/ "$HOME/")
 
+# Keep copy-friendly Codex TUI settings current in existing project homes.
+# Leave invalid or symlinked configuration intact and allow manual recovery.
+if ! /usr/bin/python3 /usr/local/lib/dev-dotfiles/sync-codex-tui.py \
+    "$HOME/.codex/config.toml" /usr/local/share/dev-dotfiles-debian/skel/.codex/config.toml; then
+  echo 'Codex terminal settings could not be synchronized; inspect your configuration or use codex --no-alt-screen.' >&2
+fi
+
 # Enforce Neon at every startup, including persisted homes.
 # Modify only the model field, preserving authentication and custom settings.
 agy_dir="$HOME/.gemini/antigravity-cli"
