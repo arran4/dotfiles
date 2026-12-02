@@ -6,6 +6,8 @@ on:
       - 'home/dot_local/bin/executable_run-dev-*.sh'
       - 'containers/dev-dotfiles-debian/Dockerfile'
       - 'containers/dev-dotfiles-debian/entrypoint.sh'
+      - 'containers/dev-dotfiles-debian/*codex-tui.py'
+      - 'containers/dev-dotfiles-debian/skel/.codex/config.toml'
       - 'containers/dev-dotfiles-debian/home-volume-seed.sh'
       - 'containers/dev-dotfiles-debian/test-home-volume.sh'
       - 'containers/dev-dotfiles-debian/test-launchers.sh'
@@ -20,6 +22,8 @@ on:
       - 'home/dot_local/bin/executable_run-dev-*.sh'
       - 'containers/dev-dotfiles-debian/Dockerfile'
       - 'containers/dev-dotfiles-debian/entrypoint.sh'
+      - 'containers/dev-dotfiles-debian/*codex-tui.py'
+      - 'containers/dev-dotfiles-debian/skel/.codex/config.toml'
       - 'containers/dev-dotfiles-debian/home-volume-seed.sh'
       - 'containers/dev-dotfiles-debian/test-home-volume.sh'
       - 'containers/dev-dotfiles-debian/test-launchers.sh'
@@ -44,6 +48,12 @@ jobs:
           sh -n containers/dev-dotfiles-debian/entrypoint.sh
           sh -n containers/dev-dotfiles-debian/home-volume-seed.sh
           sh containers/dev-dotfiles-debian/test-home-volume.sh
+      - name: Check existing Codex TUI configuration migration
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tomlkit
+          /usr/bin/python3 containers/dev-dotfiles-debian/test-sync-codex-tui.py
+          grep -F 'sync-codex-tui.py' containers/dev-dotfiles-debian/entrypoint.sh
       - name: Check managed Codex and agy skills
         run: |
           sh -n containers/dev-dotfiles-debian/sync-agent-skills.sh
