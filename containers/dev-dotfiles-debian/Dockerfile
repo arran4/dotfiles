@@ -105,6 +105,7 @@ RUN set -euxo pipefail \
   liblzma-dev \
   python3 \
   python3-pip \
+  python3-tomlkit \
   python3-venv \
   golang \
   default-jdk \
@@ -237,6 +238,7 @@ COPY --chmod=0644 containers/dev-dotfiles-debian/podman-storage.conf /etc/contai
 COPY --chown=${USER_UID}:${USER_GID} --from=dotfiles . /tmp/dotfiles
 COPY --chmod=0755 containers/dev-dotfiles-debian/cache-volume-init.sh /usr/local/bin/dev-dotfiles-cache-volume-init
 COPY --chmod=0755 containers/dev-dotfiles-debian/entrypoint.sh /usr/local/bin/dev-dotfiles-entrypoint
+COPY containers/dev-dotfiles-debian/sync-codex-tui.py /usr/local/lib/dev-dotfiles/sync-codex-tui.py
 COPY containers/dev-dotfiles-debian/skel/ /usr/local/share/dev-dotfiles-debian/skel/
 COPY --chmod=0755 containers/dev-dotfiles-debian/setup-user.sh /usr/local/bin/dev-dotfiles-setup-user
 COPY --chmod=0755 containers/dev-dotfiles-debian/test-playwright.sh /usr/local/bin/dev-dotfiles-test-playwright
