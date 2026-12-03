@@ -164,10 +164,24 @@ fi
 # Add missing image defaults without overwriting user customizations.
 (umask 077; rsync -r --ignore-existing /usr/local/share/dev-dotfiles-debian/skel/ "$HOME/")
 
-# Keep copy-friendly Codex TUI settings current in existing project homes.
-# Leave invalid or symlinked configuration intact and allow manual recovery.
-if ! /usr/bin/python3 /usr/local/lib/dev-dotfiles/sync-codex-tui.py \
-    "$HOME/.codex/config.toml" /usr/local/share/dev-dotfiles-debian/skel/.codex/config.toml; then
+# Synchronize only the image-managed Codex terminal settings, like agy's model.
+# Round-trip TOML to preserve comments and formatting; replace only on success.
+if ! (
+  config="$HOME/.codex/config.toml"
+  skeleton=/usr/local/share/dev-dotfiles-debian/skel/.codex/config.toml
+  [ ! -L "$HOME/.codex" ] && [ ! -L "$config" ] && [ -f "$config" ] || exit 1
+  filter='.tui | {alternate_screen, raw_output_mode}'
+  desired=$(tomlq -c "$filter" "$skeleton" 2>/dev/null) || exit 1
+  current=$(tomlq -c "$filter" "$config" 2>/dev/null) || exit 1
+  [ "$desired" != "$current" ] || exit 0
+  umask 077
+  temporary=$(mktemp "$HOME/.codex/.config.toml.XXXXXX") || exit 1
+  trap 'rm -f -- "$temporary"' EXIT HUP INT TERM
+  tomlq -T --argjson desired "$desired" '.tui += $desired' "$config" > "$temporary" 2>/dev/null || exit 1
+  [ "$(tomlq -c "$filter" "$temporary" 2>/dev/null)" = "$desired" ] || exit 1
+  [ ! -L "$config" ] || exit 1
+  mv -f -- "$temporary" "$config" || exit 1
+); then
   echo 'Codex terminal settings could not be synchronized; inspect your configuration or use codex --no-alt-screen.' >&2
 fi
 
