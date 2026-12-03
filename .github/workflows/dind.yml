@@ -77,6 +77,23 @@ jobs:
           docker run --rm --env DEV_HOME_VOLUME_INIT=1 --env DEV_DIND=0 \
             --mount "type=volume,src=$volume,dst=/home/user" "$image" \
             -c 'jq -e '\''.model == "Orchestrator (Neon)" and .trustedWorkspaces == ["/custom"] and .extra.preserved == true'\'' "$HOME/.gemini/antigravity-cli/settings.json"'
+      - name: Verify Codex terminal settings in a persisted home
+        shell: bash
+        run: |
+          set -euo pipefail
+          volume="dev-dotfiles-codex-${{ github.run_id }}"
+          image="dev-dotfiles-dind:${{ github.sha }}"
+          docker volume create "$volume" >/dev/null
+          trap 'docker volume rm "$volume" >/dev/null' EXIT
+          run() {
+            docker run --rm --env DEV_HOME_VOLUME_INIT=1 --env DEV_DIND=0 \
+              --mount "type=volume,src=$volume,dst=/home/user" "$image" "$@"
+          }
+          run -c 'set -e; file="$HOME/.codex/config.toml"; tomlq -e ".tui.alternate_screen == \"never\" and .tui.raw_output_mode == true" "$file"; printf "%s\n" "# preserve this comment" "model = \"custom\"" "[tui]" "alternate_screen = \"always\"" "raw_output_mode = false" "[tui.keymap.chat]" "edit_queued_message = \"alt-up\"" > "$file"'
+          run -c 'set -e; file="$HOME/.codex/config.toml"; tomlq -e ".tui.alternate_screen == \"never\" and .tui.raw_output_mode == true and .model == \"custom\" and .tui.keymap.chat.edit_queued_message == \"alt-up\"" "$file"; grep -Fx "# preserve this comment" "$file"; stat -c "%y" "$file" > "$HOME/codex-config-mtime"'
+          run -c 'set -e; file="$HOME/.codex/config.toml"; test "$(stat -c "%y" "$file")" = "$(cat "$HOME/codex-config-mtime")"; printf "%s\n" "model = \"custom\"" > "$file"'
+          run -c 'set -e; file="$HOME/.codex/config.toml"; tomlq -e ".tui.alternate_screen == \"never\" and .tui.raw_output_mode == true and .model == \"custom\"" "$file"; printf "%s\n" "[malformed" > "$file"'
+          run -c 'set -e; file="$HOME/.codex/config.toml"; grep -Fx "[malformed" "$file"'
       - name: Build and run a container using the nested daemon
         shell: bash
         run: |
