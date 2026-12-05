@@ -9,6 +9,7 @@ local M = {}
 local workspaces = {
   { name = "music", key = "SUPER + M" },
   { name = "beeper", key = "SUPER + B" },
+  { name = "keybase", key = "SUPER + SHIFT + B" },
   { name = "terminal", key = "SUPER + grave" },
   { name = "scratchpad", key = "SUPER + D" },
   { name = "kmagmux", key = "SUPER + I" },
@@ -26,6 +27,9 @@ local classRoutes = {
     ["beepertexts"] = true,
     ["com.beeper.beeper"] = true,
     ["com.automattic.beeper"] = true,
+  },
+  keybase = {
+    ["keybase"] = true,
   },
   terminal = {}, -- Populated dynamically in setup with the preferred terminal only.
   kmagmux = {
@@ -380,6 +384,17 @@ function M.setup(options)
       return
     end
 
+    if name == "keybase" then
+      -- run_keybase restarts all services, including KBFS. Activate a
+      -- tray-hidden GUI through Electron single-instance handling instead.
+      hl.exec_cmd([[if pgrep -u "$(id -u)" -x Keybase >/dev/null; then
+  exec /opt/keybase/Keybase
+else
+  run_keybase && keybase ctl autostart --disable
+fi]], { workspace = "special:keybase silent" })
+      return
+    end
+
     if name == "kmagmux" then
       -- KMagMux has an explicit single-instance activation command so a
       -- tray-hidden primary can reliably map and focus its main window.
@@ -416,7 +431,7 @@ function M.setup(options)
     local action = hl.dsp.workspace.toggle_special(workspace.name)
     if smartManagedWorkspaces
       and (workspace.name == "music" or workspace.name == "beeper" or workspace.name == "terminal"
-        or workspace.name == "kmagmux" or workspace.name == "which_browser") then
+        or workspace.name == "kmagmux" or workspace.name == "which_browser" or workspace.name == "keybase") then
       action = function()
         toggleManagedWorkspace(workspace.name)
       end
@@ -466,6 +481,11 @@ function M.setup(options)
   hl.window_rule({
     match = { class = "^(which_browser|com\\.arran4\\.whichbrowser\\.which_browser)$" },
     workspace = "special:which_browser",
+  })
+
+  hl.window_rule({
+    match = { class = "^(Keybase|keybase)$" },
+    workspace = "special:keybase",
   })
 
   -- Fully initialized windows are the normal path. Listen for class changes
@@ -531,7 +551,7 @@ function M.setup(options)
         hl.exec_cmd(terminal.path, { workspace = "special:terminal silent" })
       end
     end
-    -- Spotify is launched on demand by Super+M.
+    -- Spotify and Keybase are launched on demand by their workspace bindings.
     hl.exec_cmd("beeper-launch", { workspace = "special:beeper silent" })
   end)
 end

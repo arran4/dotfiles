@@ -210,12 +210,14 @@ jobs:
           assert(type(special.workspace_for_window) == "function")
           special.setup({ terminal = { path = "/usr/bin/xterm", classes = { "xterm", "org.kde.konsole", "footclient" } } })
 
-          assert(#rules == 5, "music, Beeper, terminal, KMagMux and which_browser static rules should be registered")
+          assert(#rules == 6, "music, Beeper, terminal, KMagMux, which_browser and Keybase static rules should be registered")
           assert(rules[1].workspace == "special:music")
           assert(rules[2].workspace == "special:beeper")
           assert(rules[3].workspace == "special:terminal")
           assert(rules[4].workspace == "special:kmagmux")
           assert(rules[5].workspace == "special:which_browser")
+          assert(rules[6].workspace == "special:keybase")
+          assert(rules[6].match.class == "^(Keybase|keybase)$")
           assert(rules[2].match.class:find("BeeperTexts", 1, true))
           assert(rules[2].match.class:find([=[com\.automattic\.Beeper]=], 1, true))
           assert(rules[3].match.class:find([=[org\.kde\.konsole]=], 1, true))
@@ -223,13 +225,14 @@ jobs:
           assert(rules[4].match.class:find([=[org\.kde\.kmagmux]=], 1, true))
           assert(rules[5].match.class:find("com\\.arran4\\.whichbrowser\\.which_browser", 1, true))
 
-          assert(#workspace_rules == 6, "all six named special workspaces should be persistent")
+          assert(#workspace_rules == 7, "all seven named special workspaces should be persistent")
           local persistent = {}
           for _, rule in ipairs(workspace_rules) do
             persistent[rule.workspace] = true
           end
           assert(persistent["special:music"])
           assert(persistent["special:beeper"])
+          assert(persistent["special:keybase"])
           assert(persistent["special:terminal"])
           assert(persistent["special:scratchpad"])
           assert(persistent["special:kmagmux"])
@@ -238,6 +241,7 @@ jobs:
 
           assert(binds["SUPER + M"].special == "music")
           assert(binds["SUPER + B"].special == "beeper")
+          assert(binds["SUPER + SHIFT + B"].special == "keybase")
           assert(binds["SUPER + grave"].special == "terminal")
           assert(binds["SUPER + T"].special == "terminal")
           assert(binds["SUPER + D"].special == "scratchpad")
@@ -246,6 +250,9 @@ jobs:
           assert(binds["SUPER + SHIFT + J"] == nil)
 
           assert(special.workspace_for_window({ class = "Beeper" }) == "beeper")
+          assert(special.workspace_for_window({ class = "Keybase" }) == "keybase")
+          assert(special.workspace_for_window({ class = "keybase" }) == "keybase")
+          assert(special.workspace_for_window({ class = "firefox", title = "Keybase" }) == nil)
           assert(special.workspace_for_window({ class = "com.automattic.Beeper" }) == "beeper")
           assert(special.workspace_for_window({ class = "org.kde.konsole" }) == "terminal")
           assert(special.workspace_for_window({ class = "Spotify" }) == "music")
@@ -313,6 +320,7 @@ jobs:
           handlers["hyprland.start"]()
           for _, cmd in ipairs(execs) do
             assert(cmd[1] ~= "flatpak run com.spotify.Client", "modern startup must not launch Spotify")
+            assert(not (type(cmd[2]) == "table" and cmd[2].workspace == "special:keybase silent"), "modern startup must not launch Keybase")
           end
           local before_music = #execs
           binds["SUPER + M"]()
@@ -322,6 +330,23 @@ jobs:
           existing = { { class = "Spotify", title = "Spotify" } }
           binds["SUPER + M"]()
           assert(#execs == before_music + 1, "Super+M must reuse an existing Spotify window")
+
+          existing = {}
+          local before_keybase = #execs
+          binds["SUPER + SHIFT + B"]()
+          assert(#execs == before_keybase + 1, "Keybase must launch on demand")
+          assert(execs[#execs][1]:find("run_keybase", 1, true))
+          assert(execs[#execs][1]:find("/opt/keybase/Keybase", 1, true))
+          assert(execs[#execs][2].workspace == "special:keybase silent")
+          handlers["window.open"]({ class = "Keybase" })
+          assert(routes[#routes].workspace == "special:keybase")
+          existing = { { class = "Keybase" } }
+          binds["SUPER + SHIFT + B"]()
+          assert(#execs == before_keybase + 1, "Keybase must reuse an existing window")
+          hl.get_active_special_workspace = function() return { name = "special:keybase" } end
+          binds["SUPER + SHIFT + B"]()
+          assert(#execs == before_keybase + 1, "hiding Keybase must not launch it")
+          assert(routes[#routes].special == "keybase")
 
           print("Hyprland special workspace module tests passed")
           LUA
