@@ -1,0 +1,66 @@
+.TH RUN-OPENCODE-PODMAN.SH 1
+.SH NAME
+run-opencode-podman.sh \- run OpenCode with local Ollama in rootless Podman
+.SH SYNOPSIS
+.B run-opencode-podman.sh
+.RB [ \-\-local ]
+.RB [ \-\-no-workspace ]
+.SH DESCRIPTION
+Runs OpenCode 2.4.2 in the foreground using the published container image.
+Requires Linux, Bash, rootless Podman with pasta networking, sha256sum,
+and Ollama listening on host TCP port 11434.
+The host Ollama service performs inference and uses the GPU, if configured;
+no GPU device is passed to OpenCode.
+Pasta forwards container loopback TCP port 11434 to host loopback,
+and preserves outbound network access.
+.PP
+The physical current directory is mounted read-write at /workspace.
+The launcher skips the mount for root, home, ancestors of home,
+hidden paths directly under home, common system trees,
+broad storage roots, other users' home roots, and paths containing colons.
+In those cases it uses an empty container-local workspace.
+These checks prevent common accidental broad mounts, not all possible
+exposure of sensitive files; launch only from a directory you trust.
+.PP
+OpenCode listens on host TCP port 4096 on all IPv4 interfaces by default.
+Clients authenticate as opencode using the supplied password.
+Use a VPN or HTTPS reverse proxy for Internet access;
+do not forward plaintext HTTP directly from the Internet.
+Firewall and router configuration are not changed by this command.
+.SH OPTIONS
+.TP
+.B \-\-local
+Publish only on host loopback (127.0.0.1).
+.TP
+.B \-\-no-workspace
+Do not mount any host working directory.
+.TP
+.B \-h, \-\-help
+Show usage.
+.SH ENVIRONMENT
+.TP
+.B OPENCODE_PASSWORD
+Nonempty server authentication password.
+If unset or empty, an interactive terminal prompts without echo.
+Non-interactive use requires the variable to be set.
+The password is passed through the container environment, not as a command
+argument; users with access to the Podman account can inspect it.
+.SH PERSISTENCE
+The container is removed on exit.
+A named volume stores OpenCode session data, keyed by the SHA-256 digest
+of the physical working directory, or by the name empty for unmounted sessions.
+Moving a project changes its volume key.
+The generated OpenCode configuration and unmounted workspace are disposable.
+Bind-mounted project edits persist on the host.
+Only one launcher can run at a time with the fixed name and port.
+A name or port conflict fails rather than replacing another container.
+.SH EXAMPLES
+.nf
+cd ~/src/project
+run-opencode-podman.sh
+run-opencode-podman.sh --local
+run-opencode-podman.sh --no-workspace
+.fi
+.PP
+Open http://localhost:4096 locally, or connect an OpenCode client with
+opencode --server http://localhost:4096.

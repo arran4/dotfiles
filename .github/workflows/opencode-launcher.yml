@@ -1,0 +1,24 @@
+name: OpenCode Podman launcher
+
+on:
+  pull_request:
+    paths:
+      - 'home/dot_local/bin/executable_run-opencode-podman.sh'
+      - 'containers/test-opencode-launcher.sh'
+      - '.github/workflows/opencode-launcher.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'home/dot_local/bin/executable_run-opencode-podman.sh'
+      - 'containers/test-opencode-launcher.sh'
+      - '.github/workflows/opencode-launcher.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash containers/test-opencode-launcher.sh
