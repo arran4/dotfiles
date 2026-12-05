@@ -74,6 +74,8 @@ flatpak --user install flatpark com.automattic.Beeper
 
 Hyprland uses `beeper-launch` for `Super+B` and session autostart. The launcher prefers the per-user FlatPark build and temporarily falls back to an installed `beeper-appimage`, `beeper`, or `~/bin/beeper` AppImage. Chezmoi warns if FlatPark Beeper is missing; see `man beeper-launch` for diagnostics.
 
+Keybase is available on Gentoo from [arrans_overlay](https://github.com/arran4/arrans_overlay/tree/main/app-crypt/keybase-bin): `sudo emerge -av app-crypt/keybase-bin`. Accept the testing keyword if Portage requires it. `Super+Shift+B` opens `special:keybase`, starting the GUI and KBFS on demand. It does not start from the Hyprland session hook. Keybase may create its own XDG login autostart file on first launch; the on-demand launcher requests `keybase ctl autostart --disable` after startup. If needed, repeat that command after the first launch has completed. Existing independently enabled systemd user units are not changed.
+
 FlatPark's Beeper application ID is `com.automattic.Beeper` (case-sensitive; **Automattic** with two `t`s). Its Freedesktop runtime is supplied through Flathub, which may also need to be configured **per user** even if system-wide Flathub is already installed. The `--no-enumerate` and `--no-use-for-deps` flags prevent general application discovery and automatic dependency resolution through FlatPark. The other listed applications remain system-wide Flathub installs.
 
 ### Development tools
