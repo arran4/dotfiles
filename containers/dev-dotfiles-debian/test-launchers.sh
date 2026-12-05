@@ -5,7 +5,9 @@ here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH='' cd -- "$here/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-mkdir -p "$tmp/bin" "$tmp/project"
+mkdir -p "$tmp/bin" "$tmp/project" "$tmp/home/.ssh" "$tmp/home/project with spaces" "$tmp/home/project,comma"
+export HOME="$tmp/home"
+ln -s "$HOME" "$tmp/home-link"
 
 # Fake the container CLI; no daemon, registry, image or credentials are used.
 cat > "$tmp/bin/container-mock" <<'MOCK'
@@ -28,7 +30,14 @@ case "$1:$2" in
       exit 0
     fi
     exit 1 ;;
-  inspect:*) printf '%s\n' "${MOCK_RUNNING:-false}"; exit 0 ;;
+  inspect:*)
+    case "${3:-}" in
+      *'.Mounts'*)
+        [ "${MOCK_MOUNT_INSPECT_FAIL:-0}" != 1 ] || exit 1
+        printf '%s\n' "${MOCK_WORKSPACE_SOURCE:-}" ;;
+      *) printf '%s\n' "${MOCK_RUNNING:-false}" ;;
+    esac
+    exit 0 ;;
   pull:*)
     [ "${MOCK_PULL_FAIL:-0}" != 1 ] || exit 1
     printf '%s\n' "$2" > "$MOCK_PULLED_IMAGE"
@@ -69,6 +78,7 @@ for engine in podman docker; do
   MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" > "$tmp/output"
   assert_call "$engine pull ghcr.io/arran4/dev-dotfiles-debian:latest"
   assert_line 'ghcr.io/arran4/dev-dotfiles-debian:latest'
+  assert_line "type=bind,src=$(pwd -P),dst=/workspace,rw"
   assert_line 'dev-agent-check'
   assert_line 'DEV_HOME_VOLUME_INIT=1'
   assert_line 'DEV_LAUNCHER_COMMAND=run-dev-'"$engine"'.sh'
@@ -209,6 +219,41 @@ for engine in podman docker; do
   fi
   grep -F 'has no versioned home seed' "$tmp/error" >/dev/null
   assert_no_call "$engine run "
+
+  # Protected physical directories must never become workspace bind mounts.
+  for unsafe in / /home /etc /usr /var /tmp "$HOME" "$tmp" "$HOME/.ssh" "$tmp/home-link" "$HOME/project,comma"; do
+    : > "$MOCK_LOG"
+    (cd "$unsafe"; MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher") > "$tmp/output" 2> "$tmp/error"
+    assert_absent_fragment 'dst=/workspace'
+    grep -F 'Skipping unsafe workspace bind mount' "$tmp/error" >/dev/null
+  done
+  (cd "$HOME/project with spaces"; MOCK_SEED_LABEL=1 "$launcher") > "$tmp/output"
+  assert_line "type=bind,src=$HOME/project with spaces,dst=/workspace,rw"
+  (cd "$HOME"; MOCK_SEED_LABEL=1 SANDBOX_NAME=check DEV_WORKSPACE_MODE=volume "$launcher") > "$tmp/output"
+  assert_line 'type=volume,src=dev-agent-check-workspace,dst=/workspace'
+
+  # A retained container's original workspace bind must not bypass the guard.
+  : > "$MOCK_LOG"
+  MOCK_EXISTING_CONTAINER=1 MOCK_WORKSPACE_SOURCE="$(pwd -P)" SANDBOX_NAME=check "$launcher" --persist-container > "$tmp/output"
+  assert_call "$engine start -ai"
+  for source in / "$HOME" /etc "$tmp/other-project"; do
+    : > "$MOCK_LOG"
+    if MOCK_EXISTING_CONTAINER=1 MOCK_WORKSPACE_SOURCE="$source" SANDBOX_NAME=check "$launcher" --persist-container > "$tmp/output" 2> "$tmp/error"; then
+      echo 'Expected existing unexpected workspace mount rejection' >&2; exit 1
+    fi
+    assert_no_call "$engine start "
+    grep -F 'refusing to resume' "$tmp/error" >/dev/null
+  done
+  : > "$MOCK_LOG"
+  if MOCK_EXISTING_CONTAINER=1 MOCK_WORKSPACE_SOURCE="$(pwd -P)" SANDBOX_NAME=check "$launcher" --persist-container --no-workspace-mount > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected no-workspace mode to refuse an existing bind mount' >&2; exit 1
+  fi
+  assert_no_call "$engine start "
+  : > "$MOCK_LOG"
+  if MOCK_EXISTING_CONTAINER=1 MOCK_MOUNT_INSPECT_FAIL=1 SANDBOX_NAME=check "$launcher" --persist-container > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected mount inspection failure to refuse resume' >&2; exit 1
+  fi
+  assert_no_call "$engine start "
 
   # Default nested security needs a real /dev/fuse host device.
   if [ ! -c /dev/fuse ]; then
