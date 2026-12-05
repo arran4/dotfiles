@@ -23,7 +23,7 @@ These checks prevent common accidental broad mounts, not all possible
 exposure of sensitive files; launch only from a directory you trust.
 .PP
 OpenCode listens on host TCP port 4096 on all IPv4 interfaces by default.
-Clients authenticate as opencode using the supplied password.
+Clients authenticate as opencode using a generated or explicitly supplied password.
 Use a VPN or HTTPS reverse proxy for Internet access;
 do not forward plaintext HTTP directly from the Internet.
 Firewall and router configuration are not changed by this command.
@@ -40,11 +40,12 @@ Show usage.
 .SH ENVIRONMENT
 .TP
 .B OPENCODE_PASSWORD
-Nonempty server authentication password.
-If unset or empty, an interactive terminal prompts without echo.
-Non-interactive use requires the variable to be set.
-The password is passed through the container environment, not as a command
-argument; users with access to the Podman account can inspect it.
+Optional fixed server authentication password.
+If unset or empty, OpenCode generates a fresh password on every start and
+prints it in the server output, including non-interactive launches.
+An explicit nonempty password is passed through the container environment,
+not as a command argument; users with access to the Podman account can
+inspect it. Treat startup output and container logs as sensitive.
 .SH PERSISTENCE
 The container is removed on exit.
 A named volume stores OpenCode session data, keyed by the SHA-256 digest
