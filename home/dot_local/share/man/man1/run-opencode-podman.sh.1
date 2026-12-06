@@ -1,67 +1,78 @@
 .TH RUN-OPENCODE-PODMAN.SH 1
 .SH NAME
-run-opencode-podman.sh \- run OpenCode with local Ollama in rootless Podman
+run-opencode-podman.sh \- run OpenCode in the full development container
 .SH SYNOPSIS
 .B run-opencode-podman.sh
 .RB [ \-\-local ]
 .RB [ \-\-no-workspace ]
+.RB [ \-\-gpu ]
+.RI [ development-launcher-options ]
 .SH DESCRIPTION
-Runs OpenCode 2.4.2 in the foreground using the published container image.
-Requires Linux, Bash, rootless Podman with pasta networking, sha256sum,
-and Ollama listening on host TCP port 11434.
-The host Ollama service performs inference and uses the GPU, if configured;
-no GPU device is passed to OpenCode.
-Pasta forwards container loopback TCP port 11434 to host loopback,
-and preserves outbound network access.
+Convenience wrapper for
+.B run-dev-podman.sh
+with the OpenCode server mode selected. Uses the same Debian development
+image, common entrypoint, guarded current directory, named project home,
+private nested Docker and optional GPU support.
+Requires the matching development launcher installed alongside this command
+and an updated server-capable development image.
+Run as an unprivileged user with rootless Podman.
+The foreground server does not require a terminal.
 .PP
-The physical current directory is mounted read-write at /workspace.
-The launcher skips the mount for root, home, ancestors of home,
-hidden paths directly under home, common system trees,
-broad storage roots, other users' home roots, and paths containing colons.
-In those cases it uses an empty container-local workspace.
-These checks prevent common accidental broad mounts, not all possible
-exposure of sensitive files; launch only from a directory you trust.
-.PP
-OpenCode listens on host TCP port 4096 on all IPv4 interfaces by default.
-Clients authenticate as opencode using a generated or explicitly supplied password.
-Use a VPN or HTTPS reverse proxy for Internet access;
-do not forward plaintext HTTP directly from the Internet.
-Firewall and router configuration are not changed by this command.
+Host TCP port 4096 is published on all IPv4 interfaces by default.
+OpenCode generates a new password at startup unless OPENCODE_PASSWORD
+is nonempty. Treat server output as sensitive.
+Use a VPN or TLS proxy for WAN access rather than exposing plaintext HTTP.
 .SH OPTIONS
 .TP
 .B \-\-local
-Publish only on host loopback (127.0.0.1).
+Bind the published port to host loopback.
 .TP
 .B \-\-no-workspace
-Do not mount any host working directory.
+Do not bind the host working directory; alias for the development
+launcher's no-workspace-mount option.
 .TP
-.B \-h, \-\-help
-Show usage.
+.B \-\-gpu
+Enable optional NVIDIA access to the outer container.
+Host Ollama inference does not require GPU passthrough.
+.TP
+.B \-\-help
+Show development launcher usage.
+.PP
+Other options and environment settings are forwarded unchanged.
+See the matching development launcher manual for workspace, home,
+security, Docker persistence, image selection and cache settings.
 .SH ENVIRONMENT
 .TP
 .B OPENCODE_PASSWORD
-Optional fixed server authentication password.
-If unset or empty, OpenCode generates a fresh password on every start and
-prints it in the server output, including non-interactive launches.
-An explicit nonempty password is passed through the container environment,
-not as a command argument; users with access to the Podman account can
-inspect it. Treat startup output and container logs as sensitive.
-.SH PERSISTENCE
-The container is removed on exit.
-A named volume stores OpenCode session data, keyed by the SHA-256 digest
-of the physical working directory, or by the name empty for unmounted sessions.
-Moving a project changes its volume key.
-The generated OpenCode configuration and unmounted workspace are disposable.
-Bind-mounted project edits persist on the host.
-Only one launcher can run at a time with the fixed name and port.
-A name or port conflict fails rather than replacing another container.
+Optional fixed password; otherwise generated at each server startup.
+The explicit override is passed through the container environment, not as
+a command argument; users with access to the Podman account can inspect it.
+.TP
+.B DEV_OLLAMA_BASE_URL
+Override the Ollama endpoint including /v1.
+.TP
+.B DEV_DIND_PERSIST
+Set to 1 to retain the private nested Docker image store.
+.TP
+.B DEV_OPENCODE_BIND
+Set to 127.0.0.1 for loopback access, or 0.0.0.0 (default).
+.SH STORAGE
+The named development project home stores sessions and global configuration.
+The existing workspace guard prevents common accidental broad bind mounts.
+Existing named volumes are never deleted by the wrapper.
+Old standalone opencode-data-* volumes are not attached automatically.
+Back up old and new data before migrating with both servers stopped.
+Only one server can publish the fixed port on a given host address.
+Retained containers keep their original creation-time options;
+recreate them explicitly to change settings, preserving named volumes.
+The existing default nested Docker setup uses a privileged outer container;
+do not treat it as a strict sandbox for untrusted code.
 .SH EXAMPLES
 .nf
 cd ~/src/project
 run-opencode-podman.sh
-run-opencode-podman.sh --local
-run-opencode-podman.sh --no-workspace
+run-opencode-podman.sh --local --gpu
+DEV_DIND_PERSIST=1 run-opencode-podman.sh
 .fi
-.PP
-Open http://localhost:4096 locally, or connect an OpenCode client with
-opencode --server http://localhost:4096.
+.SH SEE ALSO
+run-dev-podman.sh(1)

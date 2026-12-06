@@ -1,101 +1,10 @@
-#!/bin/bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-usage() {
-  printf '%s\n' 'Usage: run-opencode-podman.sh [--local] [--no-workspace]'
-}
-
-bind=0.0.0.0
-mount_workspace=1
-while (($#)); do
-  case "$1" in
-    --local) bind=127.0.0.1 ;;
-    --no-workspace) mount_workspace=0 ;;
-    -h|--help) usage; exit 0 ;;
-    *) usage >&2; exit 2 ;;
-  esac
-  shift
-done
-
-if ((EUID == 0)); then
+# Delegate all runtime policy to the development launcher installed alongside us.
+if [ "$(id -u)" = 0 ]; then
   echo 'Run as an unprivileged user, not root.' >&2
   exit 1
 fi
-command -v podman >/dev/null || { echo 'podman is required.' >&2; exit 1; }
-
-workspace=$(pwd -P)
-home=$(cd -- "$HOME" && pwd -P)
-
-# Reject broad mounts and sensitive system trees, including symlink aliases.
-# Protect the home directory, its ancestors, and hidden home configuration.
-safe_workspace() {
-  case "$workspace" in
-    /|/home|/root|/root/*|/boot|/boot/*|/efi|/efi/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/var|/var/*|/run|/run/*|/tmp|/mnt|/media|/srv|/opt|/lost+found|/lost+found/*|*:*|"$home"|"$home"/.*)
-      return 1 ;;
-  esac
-  case "$home" in
-    "$workspace"/*) return 1 ;;
-  esac
-  # Never mount another user's entire home, even if it is accessible.
-  case "$workspace" in
-    /home/*/*) ;;
-    /home/*) return 1 ;;
-  esac
-}
-
-mount_args=()
-if ((mount_workspace)) && safe_workspace; then
-  mount_args=(-v "$workspace:/workspace:rw")
-  printf 'Mounting %s at /workspace\n' "$workspace" >&2
-  workspace_key=$(printf '%s' "$workspace" | sha256sum)
-  workspace_key=${workspace_key%% *}
-else
-  echo 'Using an empty container-local /workspace (no host directory mounted).' >&2
-  workspace_key=empty
-fi
-
-# OpenCode V2 generates and prints a fresh password when no override is set.
-password_args=()
-if [[ -n ${OPENCODE_PASSWORD:-} ]]; then
-  export OPENCODE_PASSWORD
-  password_args=(-e OPENCODE_PASSWORD)
-fi
-
-tty_args=()
-if [[ -t 0 && -t 1 ]]; then
-  tty_args=(-it)
-fi
-
-exec podman run --rm "${tty_args[@]}" \
-  --name opencode-direct \
-  --network=pasta:-T,11434 \
-  -p "$bind:4096:4096" \
-  "${password_args[@]}" \
-  -v "opencode-data-$workspace_key:/root/.local/share/opencode" \
-  "${mount_args[@]}" \
-  -w /workspace \
-  --entrypoint /bin/sh \
-  ghcr.io/anomalyco/opencode:2.4.2 \
-  -c '
-    set -e
-    mkdir -p /root/.config/opencode
-    cat > /root/.config/opencode/opencode.json <<EOF
-{
-  "providers": {
-    "ollama": {
-      "settings": {
-        "baseURL": "http://127.0.0.1:11434/v1"
-      }
-    }
-  },
-  "agents": {
-    "build": {
-      "permissions": [
-        {"action": "subagent", "resource": "*", "effect": "deny"}
-      ]
-    }
-  }
-}
-EOF
-    exec opencode serve --hostname 0.0.0.0 --port 4096
-  '
+launcher_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+exec "$launcher_dir/run-dev-podman.sh" --opencode "$@"

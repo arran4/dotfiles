@@ -268,6 +268,7 @@ for engine in podman docker; do
   MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" --opencode --gpu > "$tmp/output"
   assert_line 'DEV_ENTRYPOINT_MODE=opencode'
   assert_line '0.0.0.0:4096:4096'
+  assert_absent '-it'
   assert_line 'DEV_DIND=1'
   assert_absent 'OPENCODE_PASSWORD'
   if [ "$engine" = podman ]; then
@@ -280,6 +281,8 @@ for engine in podman docker; do
     assert_line '--gpus'
     assert_line 'all'
   fi
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check OPENCODE_PASSWORD='' "$launcher" --opencode > "$tmp/output"
+  assert_absent 'OPENCODE_PASSWORD'
   MOCK_SEED_LABEL=1 SANDBOX_NAME=check OPENCODE_PASSWORD=test-only DEV_OPENCODE_BIND=127.0.0.1 DEV_OLLAMA_BASE_URL=http://example.invalid:11434/v1 "$launcher" --opencode > "$tmp/output"
   assert_line '127.0.0.1:4096:4096'
   assert_line 'OPENCODE_PASSWORD'
@@ -293,7 +296,11 @@ for engine in podman docker; do
   fi
   assert_no_call "$engine start "
   MOCK_EXISTING_CONTAINER=1 MOCK_ENTRYPOINT_MODE=opencode DEV_CONTAINER_PERSIST=1 SANDBOX_NAME=check "$launcher" --opencode > "$tmp/output"
-  assert_call "$engine start -ai"
+  assert_call "$engine start -a"
+  assert_no_call "$engine start -ai"
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" --opencode --local --no-workspace > "$tmp/output"
+  assert_line '127.0.0.1:4096:4096'
+  assert_absent_fragment 'dst=/workspace'
 
   # Default nested security needs a real /dev/fuse host device.
   if [ ! -c /dev/fuse ]; then

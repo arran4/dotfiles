@@ -1,0 +1,73 @@
+.TH RUN-OPENCODE-DOCKER.SH 1
+.SH NAME
+run-opencode-docker.sh \- run OpenCode in the full development container
+.SH SYNOPSIS
+.B run-opencode-docker.sh
+.RB [ \-\-local ]
+.RB [ \-\-no-workspace ]
+.RB [ \-\-gpu ]
+.RI [ development-launcher-options ]
+.SH DESCRIPTION
+Convenience wrapper for
+.B run-dev-docker.sh
+with the OpenCode server mode selected. Uses the same Debian development
+image, common entrypoint, guarded current directory, named project home,
+private nested Docker and optional GPU support.
+Requires the matching development launcher installed alongside this command
+and an updated server-capable development image.
+The foreground server does not require a terminal.
+.PP
+Host TCP port 4096 is published on all IPv4 interfaces by default.
+OpenCode generates a new password at startup unless OPENCODE_PASSWORD
+is nonempty. Treat server output as sensitive.
+Use a VPN or TLS proxy for WAN access rather than exposing plaintext HTTP.
+.SH OPTIONS
+.TP
+.B \-\-local
+Bind the published port to host loopback.
+.TP
+.B \-\-no-workspace
+Do not bind the host working directory; alias for the development
+launcher's no-workspace-mount option.
+.TP
+.B \-\-gpu
+Enable optional NVIDIA access to the outer container.
+Host Ollama inference does not require GPU passthrough.
+.TP
+.B \-\-help
+Show development launcher usage.
+.PP
+Other options and environment settings are forwarded unchanged.
+See the matching development launcher manual for workspace, home,
+security, Docker persistence, image selection and cache settings.
+.SH ENVIRONMENT
+.TP
+.B OPENCODE_PASSWORD
+Optional fixed password; otherwise generated at each server startup.
+.TP
+.B DEV_OLLAMA_BASE_URL
+Override the Ollama endpoint including /v1.
+.TP
+.B DEV_DIND_PERSIST
+Set to 1 to retain the private nested Docker image store.
+.TP
+.B DEV_OPENCODE_BIND
+Set to 127.0.0.1 for loopback access, or 0.0.0.0 (default).
+.SH STORAGE
+The named development project home stores sessions and global configuration.
+The existing workspace guard prevents common accidental broad bind mounts.
+Existing named volumes are never deleted by the wrapper.
+Only one server can publish the fixed port on a given host address.
+Retained containers keep their original creation-time options;
+recreate them explicitly to change settings, preserving named volumes.
+The existing default nested Docker setup uses a privileged outer container;
+do not treat it as a strict sandbox for untrusted code.
+.SH EXAMPLES
+.nf
+cd ~/src/project
+run-opencode-docker.sh
+run-opencode-docker.sh --local --gpu
+DEV_DIND_PERSIST=1 run-opencode-docker.sh
+.fi
+.SH SEE ALSO
+run-dev-docker.sh(1)
