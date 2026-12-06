@@ -45,6 +45,8 @@ security, Docker persistence, image selection and cache settings.
 .TP
 .B OPENCODE_PASSWORD
 Optional fixed password; otherwise generated at each server startup.
+The explicit override is passed through the container environment, not as
+a command argument; users with access to the Podman account can inspect it.
 .TP
 .B DEV_OLLAMA_BASE_URL
 Override the Ollama endpoint including /v1.

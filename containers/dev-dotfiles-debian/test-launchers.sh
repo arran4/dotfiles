@@ -281,6 +281,8 @@ for engine in podman docker; do
     assert_line '--gpus'
     assert_line 'all'
   fi
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check OPENCODE_PASSWORD='' "$launcher" --opencode > "$tmp/output"
+  assert_absent 'OPENCODE_PASSWORD'
   MOCK_SEED_LABEL=1 SANDBOX_NAME=check OPENCODE_PASSWORD=test-only DEV_OPENCODE_BIND=127.0.0.1 DEV_OLLAMA_BASE_URL=http://example.invalid:11434/v1 "$launcher" --opencode > "$tmp/output"
   assert_line '127.0.0.1:4096:4096'
   assert_line 'OPENCODE_PASSWORD'
