@@ -40,6 +40,12 @@ RUN set -euxo pipefail \
   && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
   && apt-get update \
   && apt-get install -y --no-install-recommends \
+  aria2 \
+  elinks \
+  httpie \
+  links2 \
+  lynx \
+  w3m \
   jq \
   xmlstarlet \
   libxml2-utils \
@@ -143,6 +149,7 @@ RUN set -euxo pipefail \
   ca-certificates \
   locales \
   tzdata \
+  && for tool in curl wget aria2c elinks http https links2 lynx w3m; do command -v "$tool" || exit 1; done \
   && command -v podman \
   && podman --version \
   && command -v docker \
