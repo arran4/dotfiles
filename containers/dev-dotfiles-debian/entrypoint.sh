@@ -195,7 +195,8 @@ fi
 export DEV_OLLAMA_BASE_URL="${DEV_OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}"
 opencode_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 opencode_config="$opencode_dir/opencode.json"
-legacy_opencode_config='{
+legacy_opencode_config=$(cat <<'EOF'
+{
   "$schema": "https://opencode.ai/config.json",
   "provider": {
     "ollama": {
@@ -212,7 +213,9 @@ legacy_opencode_config='{
     }
   },
   "model": "ollama/qwen2.5-coder:7b"
-}'
+}
+EOF
+)
 if [ -L "$opencode_dir" ] || [ -L "$opencode_config" ]; then
   echo 'Leaving symlink-backed OpenCode configuration unchanged.' >&2
 elif [ ! -e "$opencode_dir/opencode.jsonc" ] && { [ ! -e "$opencode_config" ] || jq -e --argjson legacy "$legacy_opencode_config" '. == $legacy' "$opencode_config" >/dev/null 2>&1; }; then
