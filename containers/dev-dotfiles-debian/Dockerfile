@@ -19,7 +19,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
   SHELL=/usr/bin/zsh \
   LANG=en_US.UTF-8 \
   LC_ALL=en_US.UTF-8 \
-  PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
+  PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers \
+  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 
 # Keep the expensive tool installation separate from the dotfiles-dependent
 # home seed so changing dotfiles does not reinstall the entire toolchain.
@@ -170,6 +171,23 @@ RUN set -euxo pipefail \
       CODEX_RELEASE="${CODEX_RELEASE}" \
       sh \
   && codex --version \
+  && ( \
+    case "$(dpkg --print-architecture)" in \
+      amd64) asset=opencode-linux-x64-baseline.tar.gz; digest=51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff ;; \
+      arm64) asset=opencode-linux-arm64.tar.gz; digest=d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e ;; \
+      *) echo 'OpenCode: unsupported architecture' >&2; exit 1 ;; \
+    esac && \
+    tmp="$(mktemp -d)" && \
+    trap 'rm -rf "$tmp"' EXIT && \
+    curl -fsSL --retry 3 --output "$tmp/$asset" "https://github.com/anomalyco/opencode/releases/download/v2.4.5/$asset" && \
+    printf '%s  %s\n' "$digest" "$tmp/$asset" | sha256sum -c - && \
+    tar -xzf "$tmp/$asset" -C "$tmp" && \
+    binary=$(find "$tmp" -type f -name opencode) && \
+    install -m 0755 "$binary" /usr/local/bin/opencode && \
+    ln -s opencode /usr/local/bin/opencode2 && \
+    opencode --version | grep -F '2.4.5' && \
+    opencode2 --version \
+  ) \
   && npm install -g @anthropic-ai/claude-code \
   && npm install -g @githubnext/github-copilot-cli \
   && npm install -g @qwen-code/qwen-code \
@@ -181,26 +199,6 @@ RUN set -euxo pipefail \
   && curl -fsLS https://raw.githubusercontent.com/twpayne/chezmoi/master/assets/scripts/install.sh | sh -s -- -b /usr/local/bin \
   && git clone --depth 1 --branch "${FLUTTER_CHANNEL}" https://github.com/flutter/flutter.git /opt/flutter \
   && chown -R "${USER_UID}:${USER_GID}" /opt/flutter
-
-# Official native glibc CLI, with release asset digests for both architectures.
-# Keep upstream's baseline x64 selection and compatibility alias.
-ENV BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
-RUN set -eu; \
-  case "$(dpkg --print-architecture)" in \
-    amd64) asset=opencode-linux-x64-baseline.tar.gz; digest=51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff ;; \
-    arm64) asset=opencode-linux-arm64.tar.gz; digest=d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e ;; \
-    *) echo 'OpenCode: unsupported architecture' >&2; exit 1 ;; \
-  esac; \
-  tmp="$(mktemp -d)"; \
-  trap 'rm -rf "$tmp"' EXIT; \
-  curl -fsSL --retry 3 --output "$tmp/$asset" "https://github.com/anomalyco/opencode/releases/download/v2.4.5/$asset"; \
-  printf '%s  %s\n' "$digest" "$tmp/$asset" | sha256sum -c -; \
-  tar -xzf "$tmp/$asset" -C "$tmp"; \
-  binary=$(find "$tmp" -type f -name opencode); \
-  install -m 0755 "$binary" /usr/local/bin/opencode; \
-  ln -s opencode /usr/local/bin/opencode2; \
-  opencode --version | grep -F '2.4.5'; \
-  opencode2 --version
 
 # ast-grep is not in the base Debian apt repositories. Install the pinned
 # upstream CLI release; avoid the deprecated 'sg' alias (util-linux collision).
