@@ -30,7 +30,7 @@ home=$(cd -- "$HOME" && pwd -P)
 # Protect the home directory, its ancestors, and hidden home configuration.
 safe_workspace() {
   case "$workspace" in
-    /|/home|/root|/root/*|/boot|/boot/*|/efi|/efi/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/var|/var/*|/run|/run/*|/tmp|/var/tmp|/mnt|/media|/srv|/opt|/lost+found|/lost+found/*|*:*|"$home"|"$home"/.*)
+    /|/home|/root|/root/*|/boot|/boot/*|/efi|/efi/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/var|/var/*|/run|/run/*|/tmp|/mnt|/media|/srv|/opt|/lost+found|/lost+found/*|*:*|"$home"|"$home"/.*)
       return 1 ;;
   esac
   case "$home" in
@@ -54,20 +54,12 @@ else
   workspace_key=empty
 fi
 
-# Do not put the password in the command line or persist it in the repo.
-if [[ -z ${OPENCODE_PASSWORD:-} ]]; then
-  if [[ ! -t 0 ]]; then
-    echo 'Set OPENCODE_PASSWORD for non-interactive launches.' >&2
-    exit 1
-  fi
-  read -rs -p 'OpenCode password: ' OPENCODE_PASSWORD
-  printf '\n' >&2
+# OpenCode V2 generates and prints a fresh password when no override is set.
+password_args=()
+if [[ -n ${OPENCODE_PASSWORD:-} ]]; then
+  export OPENCODE_PASSWORD
+  password_args=(-e OPENCODE_PASSWORD)
 fi
-if [[ -z $OPENCODE_PASSWORD ]]; then
-  echo 'A nonempty OpenCode password is required.' >&2
-  exit 1
-fi
-export OPENCODE_PASSWORD
 
 tty_args=()
 if [[ -t 0 && -t 1 ]]; then
@@ -78,7 +70,7 @@ exec podman run --rm "${tty_args[@]}" \
   --name opencode-direct \
   --network=pasta:-T,11434 \
   -p "$bind:4096:4096" \
-  -e OPENCODE_PASSWORD \
+  "${password_args[@]}" \
   -v "opencode-data-$workspace_key:/root/.local/share/opencode" \
   "${mount_args[@]}" \
   -w /workspace \

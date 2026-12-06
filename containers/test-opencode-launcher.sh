@@ -13,7 +13,13 @@ export CAPTURE="$tmp/args"
 cat > "$tmp/bin/podman" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$@" > "$CAPTURE"
-[[ $OPENCODE_PASSWORD == test-only ]]
+# An unset or empty override must not be explicitly passed to the container.
+if [[ ${EXPECT_PASSWORD:-1} == 1 ]]; then
+  [[ $OPENCODE_PASSWORD == test-only ]]
+  grep -Fxq OPENCODE_PASSWORD "$CAPTURE"
+else
+  ! grep -Fxq OPENCODE_PASSWORD "$CAPTURE"
+fi
 EOF
 chmod +x "$tmp/bin/podman"
 run_from() {
@@ -40,7 +46,12 @@ run_from "$HOME/project with spaces" --local --no-workspace
 assert_no_mount
 grep -Fx '127.0.0.1:4096:4096' "$CAPTURE"
 grep -Fx 'opencode-data-empty:/root/.local/share/opencode' "$CAPTURE"
-if (unset OPENCODE_PASSWORD; run_from "$HOME/project with spaces" </dev/null); then
-  echo 'Expected missing noninteractive password to fail' >&2
-  exit 1
-fi
+(
+  export EXPECT_PASSWORD=0
+  unset OPENCODE_PASSWORD
+  run_from "$HOME/project with spaces" </dev/null
+  export OPENCODE_PASSWORD=''
+  run_from "$HOME/project with spaces" </dev/null
+)
+run_from "$HOME/project with spaces" </dev/null
+grep -Fx 'OPENCODE_PASSWORD' "$CAPTURE"
