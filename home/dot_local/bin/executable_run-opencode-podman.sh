@@ -30,7 +30,7 @@ home=$(cd -- "$HOME" && pwd -P)
 # Protect the home directory, its ancestors, and hidden home configuration.
 safe_workspace() {
   case "$workspace" in
-    /|/home|/root|/root/*|/boot|/boot/*|/efi|/efi/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/var|/var/*|/run|/run/*|/tmp|/var/tmp|/mnt|/media|/srv|/opt|/lost+found|/lost+found/*|*:*|"$home"|"$home"/.*)
+    /|/home|/root|/root/*|/boot|/boot/*|/efi|/efi/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/var|/var/*|/run|/run/*|/tmp|/mnt|/media|/srv|/opt|/lost+found|/lost+found/*|*:*|"$home"|"$home"/.*)
       return 1 ;;
   esac
   case "$home" in

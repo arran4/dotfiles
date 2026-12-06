@@ -46,7 +46,12 @@ run_from "$HOME/project with spaces" --local --no-workspace
 assert_no_mount
 grep -Fx '127.0.0.1:4096:4096' "$CAPTURE"
 grep -Fx 'opencode-data-empty:/root/.local/share/opencode' "$CAPTURE"
-(unset OPENCODE_PASSWORD; export EXPECT_PASSWORD=0; run_from "$HOME/project with spaces" </dev/null)
-(export OPENCODE_PASSWORD='' EXPECT_PASSWORD=0; run_from "$HOME/project with spaces" </dev/null)
+(
+  export EXPECT_PASSWORD=0
+  unset OPENCODE_PASSWORD
+  run_from "$HOME/project with spaces" </dev/null
+  export OPENCODE_PASSWORD=''
+  run_from "$HOME/project with spaces" </dev/null
+)
 run_from "$HOME/project with spaces" </dev/null
 grep -Fx 'OPENCODE_PASSWORD' "$CAPTURE"
