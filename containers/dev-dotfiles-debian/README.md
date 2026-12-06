@@ -187,12 +187,18 @@ The development image installs the official, checksum-verified OpenCode V2.4.5 n
 
 ```sh
 cd ~/src/project
+run-opencode-podman.sh
+run-opencode-docker.sh --local --gpu
 run-dev-podman.sh --opencode
 DEV_DIND=1 DEV_DIND_PERSIST=1 run-dev-podman.sh --opencode
 DEV_OPENCODE_BIND=127.0.0.1 run-dev-podman.sh --opencode
 run-dev-podman.sh --opencode --gpu
 run-dev-docker.sh --opencode --gpu
 ```
+
+The `run-opencode-podman.sh` and `run-opencode-docker.sh` convenience commands execute the corresponding `run-dev-*.sh --opencode` launcher and forward its options and environment. `--local` and `--no-workspace` remain supported aliases. They now use the full development image, including its normal project-home and Docker storage policies. The Podman wrapper still rejects running as root. Noninteractive server launches do not allocate a terminal.
+
+Previously the standalone Podman launcher stored sessions in `opencode-data-<sha256-of-physical-path>` or `opencode-data-empty` volumes. These old volumes remain intact but are not automatically attached or migrated; the new launcher uses the development project home's OpenCode data directory. Back up the old volume and the destination project home before any manual migration, with both servers stopped. Do not remove the old volume merely to upgrade. Existing development project naming and fixed port conflicts still apply.
 
 The server runs in the foreground on port 4096, published on all IPv4 host interfaces unless DEV_OPENCODE_BIND=127.0.0.1. OPENCODE_PASSWORD is optional: OpenCode generates a fresh password at startup and prints it when unset or empty. Treat output as sensitive. For public WAN access use a VPN or TLS reverse proxy; do not forward plaintext HTTP directly. The existing project home persists OpenCode config and sessions; no host credential directories or engine sockets are added. A retained container must be recreated to change entrypoint mode, GPU, ports, password override or networking; retain named volumes. Check readiness with `curl -u opencode http://127.0.0.1:4096/api/info` (prompts for password).
 

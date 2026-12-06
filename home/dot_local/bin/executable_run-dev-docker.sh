@@ -18,7 +18,7 @@ opencode_bind=${DEV_OPENCODE_BIND:-0.0.0.0}
 ollama_url=${DEV_OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
 
 usage() {
-  echo 'Usage: run-dev-docker.sh [--podman-security=nested|unconfined|privileged|off] [--persist-container|--ephemeral-container] [--no-home-volume] [--no-workspace-mount] [--opencode] [--gpu]' >&2
+  echo 'Usage: run-dev-docker.sh [--podman-security=nested|unconfined|privileged|off] [--persist-container|--ephemeral-container] [--no-home-volume] [--no-workspace-mount] [--opencode] [--gpu] [--local] [--no-workspace]' >&2
 }
 
 while [ "$#" -gt 0 ]; do
@@ -27,7 +27,8 @@ while [ "$#" -gt 0 ]; do
     --persist-container) container_persist=1 ;;
     --ephemeral-container) container_persist=0 ;;
     --no-home-volume) home_mode=container ;;
-    --no-workspace-mount) workspace_mode=container ;;
+    --no-workspace-mount|--no-workspace) workspace_mode=container ;;
+    --local) opencode_bind=127.0.0.1 ;;
     --opencode) entrypoint_mode=opencode ;;
     --gpu) gpu=all ;;
     -h|--help) usage; exit 0 ;;
@@ -157,6 +158,9 @@ handle_existing_container() {
         exit 1
       fi
       echo "Resuming persistent container $container." >&2
+      if [ "$entrypoint_mode" = opencode ] && { [ ! -t 0 ] || [ ! -t 1 ]; }; then
+        exec docker start -a "$container"
+      fi
       exec docker start -ai "$container"
     fi
     echo "Stopped container $container exists from a persistent session. Remove it explicitly without removing named volumes, or rerun with --persist-container (DEV_CONTAINER_PERSIST=1) to resume it." >&2
@@ -192,7 +196,12 @@ if [ "$entrypoint_mode" = opencode ]; then
   fi
 fi
 
-set -- run -it --name "$container"
+set -- run
+# OpenCode is a foreground server and can run without a terminal.
+if [ "$entrypoint_mode" != opencode ] || { [ -t 0 ] && [ -t 1 ]; }; then
+  set -- "$@" -it
+fi
+set -- "$@" --name "$container"
 if [ "$container_persist" = 1 ]; then
   set -- "$@" --restart=no
 else

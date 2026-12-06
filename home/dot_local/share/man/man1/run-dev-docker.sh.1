@@ -30,6 +30,12 @@ Do not mount the current working directory into /workspace.
 Start the OpenCode V2 foreground server after normal initialization.
 Publishes TCP port 4096; native random password unless explicitly set.
 .TP
+.B \-\-local
+Publish the OpenCode server only on host loopback.
+.TP
+.B \-\-no-workspace
+Alias for the no-workspace-mount option.
+.TP
 .B \-\-gpu
 Request NVIDIA GPU access for the outer container.
 Requires host NVIDIA Container Toolkit configuration and device permissions.
@@ -164,5 +170,9 @@ before explicitly removing that outer container; never remove named
 volumes during routine updates. The host gateway option is a
 creation-time setting. Consult containers/dev-dotfiles-debian/README.md
 for persistent storage and credentials.
+.PP
+The corresponding run-opencode launcher is a convenience wrapper for
+the server mode and accepts the same options and environment.
 .SH SEE ALSO
 run\-dev\-podman.sh(1)
+run-opencode-docker.sh(1)
