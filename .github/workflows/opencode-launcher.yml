@@ -5,12 +5,16 @@ on:
     paths:
       - 'home/dot_local/bin/executable_run-opencode-*.sh'
       - 'containers/test-opencode-launcher.sh'
+      - 'containers/test-opencode-web-defaults.cjs'
+      - 'home/dot_local/share/opencode/web-defaults.user.js'
       - '.github/workflows/opencode-launcher.yml'
   push:
     branches: [main]
     paths:
       - 'home/dot_local/bin/executable_run-opencode-*.sh'
       - 'containers/test-opencode-launcher.sh'
+      - 'containers/test-opencode-web-defaults.cjs'
+      - 'home/dot_local/share/opencode/web-defaults.user.js'
       - '.github/workflows/opencode-launcher.yml'
 
 permissions:
@@ -22,3 +26,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sh containers/test-opencode-launcher.sh
+      - run: node containers/test-opencode-web-defaults.cjs
