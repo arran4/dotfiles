@@ -32,6 +32,7 @@ case "$1:$2" in
     exit 1 ;;
   inspect:*)
     case "${3:-}" in
+      *'dev-entrypoint-mode'*) printf '%s\n' "${MOCK_ENTRYPOINT_MODE:-<no value>}" ;;
       *'.Mounts'*)
         [ "${MOCK_MOUNT_INSPECT_FAIL:-0}" != 1 ] || exit 1
         printf '%s\n' "${MOCK_WORKSPACE_SOURCE:-}" ;;
@@ -254,6 +255,37 @@ for engine in podman docker; do
     echo 'Expected mount inspection failure to refuse resume' >&2; exit 1
   fi
   assert_no_call "$engine start "
+
+  # OpenCode shares the existing project home and private daemon setup.
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" --opencode --gpu > "$tmp/output"
+  assert_line 'DEV_ENTRYPOINT_MODE=opencode'
+  assert_line '0.0.0.0:4096:4096'
+  assert_line 'DEV_DIND=1'
+  assert_absent 'OPENCODE_PASSWORD'
+  if [ "$engine" = podman ]; then
+    assert_line '--network=pasta:-T,11434'
+    assert_line 'DEV_OLLAMA_BASE_URL=http://127.0.0.1:11434/v1'
+    assert_line 'nvidia.com/gpu=all'
+  else
+    assert_line 'DEV_OLLAMA_BASE_URL=http://host.docker.internal:11434/v1'
+    assert_line 'host.docker.internal:host-gateway'
+    assert_line '--gpus'
+    assert_line 'all'
+  fi
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check OPENCODE_PASSWORD=test-only DEV_OPENCODE_BIND=127.0.0.1 DEV_OLLAMA_BASE_URL=http://example.invalid:11434/v1 "$launcher" --opencode > "$tmp/output"
+  assert_line '127.0.0.1:4096:4096'
+  assert_line 'OPENCODE_PASSWORD'
+  assert_line 'DEV_OLLAMA_BASE_URL=http://example.invalid:11434/v1'
+  assert_absent_fragment 'test-only'
+  assert_absent 'nvidia.com/gpu=all'
+  assert_absent '--gpus'
+  : > "$MOCK_LOG"
+  if MOCK_EXISTING_CONTAINER=1 DEV_CONTAINER_PERSIST=1 SANDBOX_NAME=check "$launcher" --opencode > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected retained shell to refuse server mode' >&2; exit 1
+  fi
+  assert_no_call "$engine start "
+  MOCK_EXISTING_CONTAINER=1 MOCK_ENTRYPOINT_MODE=opencode DEV_CONTAINER_PERSIST=1 SANDBOX_NAME=check "$launcher" --opencode > "$tmp/output"
+  assert_call "$engine start -ai"
 
   # Default nested security needs a real /dev/fuse host device.
   if [ ! -c /dev/fuse ]; then

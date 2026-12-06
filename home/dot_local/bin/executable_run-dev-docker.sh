@@ -12,9 +12,13 @@ container_persist=${DEV_CONTAINER_PERSIST:-0}
 workspace_mode=${DEV_WORKSPACE_MODE:-bind}
 home_mode=${DEV_HOME_MODE:-volume}
 cache_mode=${DEV_CACHE_MODE:-auto}
+entrypoint_mode=shell
+gpu=${DEV_GPU:-off}
+opencode_bind=${DEV_OPENCODE_BIND:-0.0.0.0}
+ollama_url=${DEV_OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
 
 usage() {
-  echo 'Usage: run-dev-docker.sh [--podman-security=nested|unconfined|privileged|off] [--persist-container|--ephemeral-container] [--no-home-volume] [--no-workspace-mount]' >&2
+  echo 'Usage: run-dev-docker.sh [--podman-security=nested|unconfined|privileged|off] [--persist-container|--ephemeral-container] [--no-home-volume] [--no-workspace-mount] [--opencode] [--gpu]' >&2
 }
 
 while [ "$#" -gt 0 ]; do
@@ -24,6 +28,8 @@ while [ "$#" -gt 0 ]; do
     --ephemeral-container) container_persist=0 ;;
     --no-home-volume) home_mode=container ;;
     --no-workspace-mount) workspace_mode=container ;;
+    --opencode) entrypoint_mode=opencode ;;
+    --gpu) gpu=all ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
@@ -43,6 +49,8 @@ case "$cache_mode" in
   ephemeral|persistent) ;;
   *) echo 'DEV_CACHE_MODE must be auto, ephemeral or persistent.' >&2; exit 2 ;;
 esac
+case "$gpu" in off|all) ;; *) echo 'DEV_GPU must be off or all.' >&2; exit 2 ;; esac
+case "$opencode_bind" in 127.0.0.1|0.0.0.0) ;; *) echo 'DEV_OPENCODE_BIND must be 127.0.0.1 or 0.0.0.0.' >&2; exit 2 ;; esac
 command -v docker >/dev/null 2>&1 || { echo 'docker is required.' >&2; exit 1; }
 
 detect_host_timezone() {
@@ -133,6 +141,13 @@ handle_existing_container() {
       exit 1
     fi
     if [ "$container_persist" = 1 ]; then
+      if ! old_mode=$(docker inspect --format '{{index .Config.Labels "io.github.arran4.dev-entrypoint-mode"}}' "$container"); then
+        echo "Cannot verify existing entrypoint mode for $container." >&2; exit 1
+      fi
+      case "$old_mode" in ''|'<no value>') old_mode=shell ;; esac
+      if [ "$old_mode" != "$entrypoint_mode" ]; then
+        echo "Existing container uses a different entrypoint mode; recreate it without deleting named volumes." >&2; exit 1
+      fi
       if ! existing_workspace=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/workspace")}}{{println .Source}}{{end}}{{end}}' "$container"); then
         echo "Cannot verify existing workspace mount for $container; refusing to resume." >&2
         exit 1
@@ -187,7 +202,22 @@ set -- "$@" \
   --env DEV_DIND="$dind" \
   --env DEV_DIND_PERSIST="$dind_persist"
 
-set -- "$@" --env DEV_HOME_VOLUME_INIT=1
+set -- "$@" --env DEV_HOME_VOLUME_INIT=1 \
+  --label "io.github.arran4.dev-entrypoint-mode=$entrypoint_mode" \
+  --env "DEV_ENTRYPOINT_MODE=$entrypoint_mode" \
+  --env "DEV_OLLAMA_BASE_URL=$ollama_url"
+if [ "$gpu" = all ]; then
+  set -- "$@" --gpus all
+fi
+if [ "$entrypoint_mode" = opencode ]; then
+  set -- "$@" -p "$opencode_bind:4096:4096"
+  if [ -n "${OPENCODE_PASSWORD:-}" ]; then
+    export OPENCODE_PASSWORD
+    set -- "$@" --env OPENCODE_PASSWORD
+  fi
+  host_gateway=1
+  # No host daemon socket or host credentials are implicitly forwarded.
+fi
 if [ "$home_mode" = volume ]; then
   set -- "$@" --mount "type=volume,src=dev-agent-${name}-project-home,dst=/home/user"
 fi

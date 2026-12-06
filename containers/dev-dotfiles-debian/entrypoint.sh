@@ -190,14 +190,12 @@ fi
 # Sync image-managed Antigravity CLI skills without overwriting personal edits.
 /usr/local/bin/dev-dotfiles-sync-agent-skills
 
-# Keep the host-Ollama default container-specific. Do not manage this through
-# the normal chezmoi source, because the same dotfiles are also applied directly
-# on hosts where host.docker.internal is not the correct Ollama address.
-opencode_config="$HOME/.config/opencode/opencode.json"
-if [ ! -e "$opencode_config" ]; then
-  mkdir -p "$(dirname "$opencode_config")"
-  cat > "$opencode_config" <<'EOF'
-{
+# Seed the V2 configuration only when absent or exactly the old image default.
+# OpenCode substitutes the endpoint at runtime; personal configs are preserved.
+export DEV_OLLAMA_BASE_URL="${DEV_OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}"
+opencode_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+opencode_config="$opencode_dir/opencode.json"
+legacy_opencode_config='{
   "$schema": "https://opencode.ai/config.json",
   "provider": {
     "ollama": {
@@ -214,8 +212,36 @@ if [ ! -e "$opencode_config" ]; then
     }
   },
   "model": "ollama/qwen2.5-coder:7b"
+}'
+if [ -L "$opencode_dir" ] || [ -L "$opencode_config" ]; then
+  echo 'Leaving symlink-backed OpenCode configuration unchanged.' >&2
+elif [ ! -e "$opencode_dir/opencode.jsonc" ] && { [ ! -e "$opencode_config" ] || jq -e --argjson legacy "$legacy_opencode_config" '. == $legacy' "$opencode_config" >/dev/null 2>&1; }; then
+  (
+    umask 077
+    mkdir -p "$opencode_dir"
+    temporary=$(mktemp "$opencode_dir/.opencode.json.XXXXXX")
+    trap 'rm -f "$temporary"' EXIT
+    cat > "$temporary" <<'EOF'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "ollama": {
+      "settings": {
+        "baseURL": "{env:DEV_OLLAMA_BASE_URL}"
+      }
+    }
+  },
+  "agents": {
+    "build": {
+      "permissions": [
+        {"action": "subagent", "resource": "*", "effect": "deny"}
+      ]
+    }
+  }
 }
 EOF
+    mv -f -- "$temporary" "$opencode_config"
+  )
 fi
 
 echo "Checking GitHub CLI authentication status..."
@@ -245,4 +271,16 @@ if ! gh auth status -h github.com; then
   echo "  https://github.com/arran4/dotfiles/blob/main/containers/dev-dotfiles-debian/README.md#github-cli-authentication"
 fi
 
+# Preserve existing zsh arguments (including setup-user's -c smoke check).
+# A server mode or explicit -- command runs after the same initialization.
+if [ "${DEV_ENTRYPOINT_MODE:-shell}" = opencode ]; then
+  # An empty environment variable is treated like an absent override.
+  if [ -z "${OPENCODE_PASSWORD:-}" ]; then unset OPENCODE_PASSWORD; fi
+  exec opencode serve --hostname 0.0.0.0 --port 4096 "$@"
+fi
+if [ "${1:-}" = -- ]; then
+  shift
+  if [ "$#" -eq 0 ]; then echo 'Missing entrypoint command after --' >&2; exit 2; fi
+  exec "$@"
+fi
 exec /usr/bin/zsh -l "$@"

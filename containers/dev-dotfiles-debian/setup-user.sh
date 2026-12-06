@@ -81,7 +81,7 @@ junie --version
   echo "agy --dangerously-skip-permissions"
   echo "mini --yolo"
   echo "opencode"
-  echo "opencode --auto"
+  echo "opencode serve --hostname 127.0.0.1 --port 4096"
   echo "claude --dangerously-skip-permissions"
   echo "github-copilot-cli"
   echo "qwen --approval-mode yolo"
@@ -124,7 +124,7 @@ cp "/home/${USER_NAME}/.bash_history" "/home/${USER_NAME}/.zsh_history"
   docker compose version >/dev/null || { echo "docker compose unavailable"; false; };
   python3 -m pip show mini-swe-agent >/dev/null || { echo "mini-swe-agent version check failed"; false; };
   opencode --version >/dev/null || { echo "opencode version check failed"; false; };
-  case "$(opencode --help 2>&1)" in *--auto*) ;; *) echo "opencode --auto unavailable"; false;; esac;
+  opencode serve --help >/dev/null || { echo "opencode serve unavailable"; false; };
   case "$(claude --help 2>&1)" in *--dangerously-skip-permissions*) ;; *) echo "claude sandbox launch flag unavailable"; false;; esac;
   case "$(qwen --help 2>&1)" in *--approval-mode*) ;; *) echo "qwen approval mode unavailable"; false;; esac;
   test "${LESS:-}" = "-R" || { echo "LESS is not configured for ANSI passthrough"; false; };
@@ -134,7 +134,7 @@ cp "/home/${USER_NAME}/.bash_history" "/home/${USER_NAME}/.zsh_history"
   git config --global --get-all credential.helper | grep -Eq "oauth( -device)?$" || { echo "git credential helper is not using OAuth"; false; };
   for history_file in ~/.bash_history ~/.zsh_history; do
     grep -Fqx "codex --dangerously-bypass-approvals-and-sandbox" "$history_file" || { echo "codex sandbox command missing from $history_file"; false; };
-    grep -Fqx "opencode --auto" "$history_file" || { echo "opencode sandbox command missing from $history_file"; false; };
+    grep -Fqx "opencode serve --hostname 127.0.0.1 --port 4096" "$history_file" || { echo "opencode sandbox command missing from $history_file"; false; };
     grep -Fqx "claude --dangerously-skip-permissions" "$history_file" || { echo "claude sandbox command missing from $history_file"; false; };
     grep -Fqx "qwen --approval-mode yolo" "$history_file" || { echo "qwen approval mode command missing from $history_file"; false; };
     grep -Fqx "junie" "$history_file" || { echo "Junie command missing from $history_file"; false; };

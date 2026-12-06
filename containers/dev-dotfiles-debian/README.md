@@ -181,20 +181,26 @@ Changing `/model` takes effect until the next start. Invalid or symlink-backed
 settings fail safely. New entrypoint code requires pulling a new image and
 recreating the outer container, retaining the named home volume.
 
-**Host Ollama:** OpenCode is seeded for `ollama/qwen2.5-coder:7b` at `http://host.docker.internal:11434/v1` when its config is missing. On the host:
+### OpenCode server mode and GPU access
+
+The development image installs the official, checksum-verified OpenCode V2.4.5 native CLI (amd64 baseline or arm64), with the upstream `opencode2` alias. It uses the same initialization, project home, workspace and private nested Docker daemon as the interactive shell.
 
 ```sh
-ollama pull qwen2.5-coder:7b
-OLLAMA_HOST=0.0.0.0:11434 ollama serve
+cd ~/src/project
+run-dev-podman.sh --opencode
+DEV_DIND=1 DEV_DIND_PERSIST=1 run-dev-podman.sh --opencode
+DEV_OPENCODE_BIND=127.0.0.1 run-dev-podman.sh --opencode
+run-dev-podman.sh --opencode --gpu
+run-dev-docker.sh --opencode --gpu
 ```
 
-Binding `0.0.0.0` exposes the service on host interfaces: restrict port 11434 to trusted networks. Native Linux Docker needs `DEV_DOCKER_HOST_GATEWAY=1` at container creation; Podman and Docker Desktop commonly provide the host alias already. Inside:
+The server runs in the foreground on port 4096, published on all IPv4 host interfaces unless DEV_OPENCODE_BIND=127.0.0.1. OPENCODE_PASSWORD is optional: OpenCode generates a fresh password at startup and prints it when unset or empty. Treat output as sensitive. For public WAN access use a VPN or TLS reverse proxy; do not forward plaintext HTTP directly. The existing project home persists OpenCode config and sessions; no host credential directories or engine sockets are added. A retained container must be recreated to change entrypoint mode, GPU, ports, password override or networking; retain named volumes. Check readiness with `curl -u opencode http://127.0.0.1:4096/api/info` (prompts for password).
 
-```sh
-getent hosts host.docker.internal
-curl -fsS http://host.docker.internal:11434/v1/models | jq .
-opencode --auto
-```
+Podman uses pasta TCP forwarding to reach host-loopback Ollama at http://127.0.0.1:11434/v1, including for the interactive shell. Docker server mode adds host.docker.internal via host-gateway; host Ollama must listen on an address reachable from the Docker bridge (restrict access with a firewall). DEV_OLLAMA_BASE_URL overrides either default. V2 automatically discovers compatible models; the old exact image-seeded V1 config is migrated, while modified configs and JSONC are left alone. The default denies build-agent subagents as in the standalone launcher. Further settings can be configured in the persistent project home.
+
+GPU access is independent of host Ollama: it is off by default. `--gpu` or DEV_GPU=all requests NVIDIA CDI devices with Podman (host NVIDIA Container Toolkit/CDI configuration, crun and suitable device permissions required) or Docker's --gpus all (host NVIDIA runtime required). This gives the outer development container GPU access, not automatic GPU access to nested Docker children; those require their own runtime configuration. Validate actual GPU workloads on the host. Private nested Docker continues to work as before, with its existing privileged-mode caveat.
+
+The image entrypoint also accepts an explicit `-- command [args...]` directly after the image name, after common initialization; existing zsh arguments remain compatible.
 
 ### Image-managed agent skills and browser
 
