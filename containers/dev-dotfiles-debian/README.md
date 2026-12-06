@@ -34,6 +34,10 @@ run-dev-podman.sh --persist-container
 
 The current project directory is normally bind-mounted at `/workspace`; `DEV_WORKSPACE_MODE=volume` makes it an independent named volume, and `--no-workspace-mount` keeps it in the outer writable layer. For a disposable home use `--no-home-volume`. Docker and Podman have **separate** container and volume stores.
 
+The physical current directory is checked before a bind mount is made. Root, home and its ancestors, hidden home paths, other users' home roots, common critical system directories, broad storage roots, and paths containing unsafe mount delimiters are rejected. An unsafe bind request falls back to the container writable layer, with a warning. Explicit volume or container mode is unchanged. These checks prevent accidental broad mounts, not all sensitive-file exposure.
+
+Before restarting a stopped persistent container, the launcher checks its existing /workspace bind mount. A bind is accepted only when the requested mode is bind and its recorded source exactly matches the safe physical current directory. Otherwise startup is refused; preserve any writable-layer data and recreate the outer container explicitly. Existing volumes are not removed.
+
 ### Build-cache lifecycle
 
 The project home remains a **persistent named volume**. The default

@@ -75,6 +75,31 @@ detect_host_timezone() {
 container_tz=$(detect_host_timezone)
 
 workspace=$(pwd -P)
+
+# Match the OpenCode launcher: avoid broad or sensitive host mounts.
+# Physical paths prevent symlink aliases from bypassing the checks.
+safe_workspace() {
+  home=$(CDPATH='' cd -- "$HOME" && pwd -P) || return 1
+  case "$workspace" in
+    /|/home|/root|/root/*|/boot|/boot/*|/efi|/efi/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/var|/var/*|/run|/run/*|/tmp|/mnt|/media|/srv|/opt|/lost+found|/lost+found/*|"$home"|"$home"/.*|*:*|*,*|*\"*|*'
+'*)
+      return 1 ;;
+  esac
+  case "$home" in
+    "$workspace"/*) return 1 ;;
+  esac
+  case "$workspace" in
+    /home/*/.*) return 1 ;;
+    /home/*/*) ;;
+    /home/*) return 1 ;;
+  esac
+  return 0
+}
+
+if [ "$workspace_mode" = bind ] && ! safe_workspace; then
+  printf 'Skipping unsafe workspace bind mount: %s; using container-local /workspace.\n' "$workspace" >&2
+  workspace_mode=container
+fi
 raw=${SANDBOX_NAME:-$(basename "$workspace")}
 name=$(printf '%s' "$raw" | LC_ALL=C tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9-]/-/g' -e 's/-\{2,\}/-/g' -e 's/^-//' -e 's/-$//')
 name=${name:-default-project}
@@ -106,6 +131,14 @@ handle_existing_container() {
       exit 1
     fi
     if [ "$container_persist" = 1 ]; then
+      if ! existing_workspace=$(podman inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/workspace")}}{{println .Source}}{{end}}{{end}}' "$container"); then
+        echo "Cannot verify existing workspace mount for $container; refusing to resume." >&2
+        exit 1
+      fi
+      if [ -n "$existing_workspace" ] && { [ "$workspace_mode" != bind ] || [ "$existing_workspace" != "$workspace" ]; }; then
+        echo "Existing workspace bind mount for $container is unsafe or differs from the requested workspace; refusing to resume. Back up writable-layer data and recreate the container without deleting named volumes." >&2
+        exit 1
+      fi
       echo "Resuming persistent container $container." >&2
       exec podman start -ai --detach-keys='' "$container"
     fi

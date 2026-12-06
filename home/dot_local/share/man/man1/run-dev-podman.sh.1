@@ -48,6 +48,8 @@ UV_CACHE_DIR, YARN_CACHE_FOLDER, PUB_CACHE and COREPACK_HOME.
 .TP
 \fBDEV_WORKSPACE_MODE\fR
 bind (default), volume or container. A bind mount maps the current directory to /workspace.
+.PP
+The physical current directory is checked before a bind mount is made. Root, home and its ancestors, hidden home paths, other users' home roots, common critical system directories, broad storage roots, and paths containing unsafe mount delimiters are rejected. An unsafe bind request falls back to the container writable layer, with a warning. Explicit volume or container mode is unchanged. These checks prevent accidental broad mounts, not all sensitive-file exposure.
 .TP
 \fBDEV_HOME_MODE\fR
 volume (default) or container; the latter keeps home in the outer writable layer.
@@ -95,6 +97,8 @@ Neither runtime uses tmpfs for this cache volume.
 SECURITY: DEV_DIND=1 is the default and causes the launcher to use a privileged outer container. Do not describe this configuration as a strict sandbox for untrusted code. Review trust boundaries and consider DEV_DIND=0 when nested Docker is not needed.
 .PP
 Resuming a persistent outer container uses its original image and mounts. Pulling a newer image alone does not upgrade that already\-created container.
+.PP
+Before restarting a stopped persistent container, the launcher checks its existing /workspace bind mount. A bind is accepted only when the requested mode is bind and its recorded source exactly matches the safe physical current directory. Otherwise startup is refused; preserve any writable-layer data and recreate the outer container explicitly. Existing volumes are not removed.
 .PP
 The two launchers use the same image definition, but select their corresponding host container engines.
 .SH REQUIREMENTS
