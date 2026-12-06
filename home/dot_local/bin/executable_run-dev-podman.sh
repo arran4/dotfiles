@@ -182,6 +182,14 @@ if [ "$seed_label" != 1 ]; then
   exit 1
 fi
 
+if [ "$entrypoint_mode" = opencode ]; then
+  server_label=$(podman image inspect --format '{{index .Config.Labels "io.github.arran4.dev-dotfiles.opencode-server"}}' "$image")
+  if [ "$server_label" != 1 ]; then
+    echo "Development image $image does not support OpenCode server mode; pull or build an updated image." >&2
+    exit 1
+  fi
+fi
+
 set -- run -it --name "$container" --detach-keys=''
 if [ "$container_persist" = 1 ]; then
   set -- "$@" --restart=no

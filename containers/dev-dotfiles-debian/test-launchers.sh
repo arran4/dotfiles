@@ -20,7 +20,10 @@ case "$1:$2" in
     exit $? ;;
   image:exists|image:inspect)
     if [ "${3:-}" = '--format' ]; then
-      printf '%s\n' "${MOCK_SEED_LABEL:-<no value>}"
+      case "${4:-}" in
+        *'opencode-server'*) printf '%s\n' "${MOCK_SERVER_LABEL:-1}" ;;
+        *) printf '%s\n' "${MOCK_SEED_LABEL:-<no value>}" ;;
+      esac
       exit 0
     fi
     if [ "${MOCK_IMAGE_PRESENT:-1}" = 1 ]; then
@@ -256,6 +259,11 @@ for engine in podman docker; do
   fi
   assert_no_call "$engine start "
 
+  : > "$MOCK_LOG"
+  if MOCK_SEED_LABEL=1 MOCK_SERVER_LABEL=0 SANDBOX_NAME=check "$launcher" --opencode > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected old image to refuse server mode' >&2; exit 1
+  fi
+  assert_no_call "$engine run "
   # OpenCode shares the existing project home and private daemon setup.
   MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" --opencode --gpu > "$tmp/output"
   assert_line 'DEV_ENTRYPOINT_MODE=opencode'

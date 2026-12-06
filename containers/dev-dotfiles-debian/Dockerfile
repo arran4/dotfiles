@@ -287,7 +287,8 @@ RUN set -eu; \
 
 ENV DEV_HOME_SEED_ARCHIVE=/usr/local/share/dev-dotfiles-debian/home-seed.tar \
   DEV_HOME_SEED_VERSION_FILE=/usr/local/share/dev-dotfiles-debian/home-seed-version
-LABEL io.github.arran4.dev-dotfiles.home-seed="1"
+LABEL io.github.arran4.dev-dotfiles.home-seed="1" \
+  io.github.arran4.dev-dotfiles.opencode-server="1"
 
 USER ${USER_NAME}
 WORKDIR /workspace
