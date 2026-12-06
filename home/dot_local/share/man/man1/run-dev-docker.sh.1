@@ -25,7 +25,32 @@ Do not mount the per\-project persistent /home/user volume.
 .TP
 \fB\-\-no\-workspace\-mount\fR
 Do not mount the current working directory into /workspace.
+.TP
+.B \-\-opencode
+Start the OpenCode V2 foreground server after normal initialization.
+Publishes TCP port 4096; native random password unless explicitly set.
+.TP
+.B \-\-gpu
+Request NVIDIA GPU access for the outer container.
+Requires host NVIDIA Container Toolkit configuration and device permissions.
+Host Ollama does not require this option.
 .SH ENVIRONMENT
+.TP
+.B DEV_GPU
+off (default) or all; equivalent to the GPU option.
+.TP
+.B DEV_OPENCODE_BIND
+0.0.0.0 (default) or 127.0.0.1.
+Use a VPN or HTTPS proxy for WAN access.
+.TP
+.B OPENCODE_PASSWORD
+Optional fixed password for the OpenCode server.
+If unset or empty, OpenCode generates and prints a new password at startup.
+.TP
+.B DEV_OLLAMA_BASE_URL
+Override the host Ollama endpoint, including /v1.
+Defaults to http://host.docker.internal:11434/v1; server mode adds the host gateway mapping. Host Ollama must be reachable on the bridge.
+
 .TP
 \fBSANDBOX_NAME\fR
 Override the per\-project container name, normally derived from the current directory.
@@ -104,6 +129,11 @@ Resuming a persistent outer container uses its original image and mounts. Pullin
 Before restarting a stopped persistent container, the launcher checks its existing /workspace bind mount. A bind is accepted only when the requested mode is bind and its recorded source exactly matches the safe physical current directory. Otherwise startup is refused; preserve any writable-layer data and recreate the outer container explicitly. Existing volumes are not removed.
 .PP
 The two launchers use the same image definition, but select their corresponding host container engines.
+.PP
+OpenCode uses the same named project home and existing nested Docker initialization.
+Recreate a retained container to change server mode, password override,
+port binding, GPU access or networking; keep named volumes.
+GPU access is not automatically propagated to nested Docker children.
 .SH REQUIREMENTS
 Requires the host Docker engine, registry access and storage for image
 and volumes. Launch from the directory of the intended project.

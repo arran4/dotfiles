@@ -19,7 +19,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
   SHELL=/usr/bin/zsh \
   LANG=en_US.UTF-8 \
   LC_ALL=en_US.UTF-8 \
-  PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
+  PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers \
+  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 
 # Keep the expensive tool installation separate from the dotfiles-dependent
 # home seed so changing dotfiles does not reinstall the entire toolchain.
@@ -170,7 +171,23 @@ RUN set -euxo pipefail \
       CODEX_RELEASE="${CODEX_RELEASE}" \
       sh \
   && codex --version \
-  && npm install -g opencode-ai \
+  && ( \
+    case "$(dpkg --print-architecture)" in \
+      amd64) asset=opencode-linux-x64-baseline.tar.gz; digest=51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff ;; \
+      arm64) asset=opencode-linux-arm64.tar.gz; digest=d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e ;; \
+      *) echo 'OpenCode: unsupported architecture' >&2; exit 1 ;; \
+    esac && \
+    tmp="$(mktemp -d)" && \
+    trap 'rm -rf "$tmp"' EXIT && \
+    curl -fsSL --retry 3 --output "$tmp/$asset" "https://github.com/anomalyco/opencode/releases/download/v2.4.5/$asset" && \
+    printf '%s  %s\n' "$digest" "$tmp/$asset" | sha256sum -c - && \
+    tar -xzf "$tmp/$asset" -C "$tmp" && \
+    binary=$(find "$tmp" -type f -name opencode) && \
+    install -m 0755 "$binary" /usr/local/bin/opencode && \
+    ln -s opencode /usr/local/bin/opencode2 && \
+    opencode --version | grep -F '2.4.5' && \
+    opencode2 --version \
+  ) \
   && npm install -g @anthropic-ai/claude-code \
   && npm install -g @githubnext/github-copilot-cli \
   && npm install -g @qwen-code/qwen-code \
@@ -268,7 +285,8 @@ RUN set -eu; \
 
 ENV DEV_HOME_SEED_ARCHIVE=/usr/local/share/dev-dotfiles-debian/home-seed.tar \
   DEV_HOME_SEED_VERSION_FILE=/usr/local/share/dev-dotfiles-debian/home-seed-version
-LABEL io.github.arran4.dev-dotfiles.home-seed="1"
+LABEL io.github.arran4.dev-dotfiles.home-seed="1" \
+  io.github.arran4.dev-dotfiles.opencode-server="1"
 
 USER ${USER_NAME}
 WORKDIR /workspace
