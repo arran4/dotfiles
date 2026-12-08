@@ -113,6 +113,7 @@ RUN set -euxo pipefail \
   python3 \
   python3-pip \
   python3-venv \
+  pipx \
   golang \
   default-jdk \
   maven \
@@ -170,7 +171,11 @@ RUN set -euxo pipefail \
   && mkdir -p /etc/sudoers.d \
   && echo "${USER_NAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USER_NAME} \
   && chmod 0440 /etc/sudoers.d/${USER_NAME} \
-  && python3 -m pip install --no-cache-dir --break-system-packages "mini-swe-agent" "yq" \
+  && PIPX_GLOBAL_HOME=/opt/pipx PIPX_GLOBAL_BIN_DIR=/usr/local/bin pipx install --global --pip-args=--no-cache-dir mini-swe-agent \
+  && PIPX_GLOBAL_HOME=/opt/pipx PIPX_GLOBAL_BIN_DIR=/usr/local/bin pipx install --global --pip-args=--no-cache-dir yq \
+  && /opt/pipx/venvs/mini-swe-agent/bin/python -m pip check \
+  && /opt/pipx/venvs/yq/bin/python -m pip check \
+  && for tool in mini yq xq tomlq; do command -v "$tool" || exit 1; done \
   && curl -fsSL https://chatgpt.com/codex/install.sh \
     | CODEX_HOME=/opt/codex \
       CODEX_INSTALL_DIR=/usr/local/bin \
