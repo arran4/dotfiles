@@ -69,7 +69,7 @@ jobs:
               expected=colors-dark
             fi
             grep -Fx "[$expected]" "$tmp/fixture.ini"
-            test "$(grep -Ec '^\[colors(-dark)?\] "$tmp/fixture.ini")" = 1
+            test "$(grep -Ec '^\[colors(-dark)?\]$' "$tmp/fixture.ini")" = 1
             grep -Fx 'font=Hack:size=11' "$tmp/fixture.ini"
             # The dialect must be the only difference in the rendered config.
             sed -E 's/^\[colors(-dark)?\]$/[colors]/' "$tmp/fixture.ini" > "$tmp/normalized.ini"
