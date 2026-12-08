@@ -27,8 +27,57 @@ jobs:
       - name: Install Foot and configured font
         run: sudo apt-get update && sudo apt-get install -y foot fonts-hack
 
-      - name: Check Foot configuration
+      - name: Install chezmoi
+        run: |
+          mkdir -p "$RUNNER_TEMP/chezmoi-bin"
+          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$RUNNER_TEMP/chezmoi-bin"
+
+      - name: Check rendered Foot configuration
         run: |
           cfg="home/dot_config/foot/foot.ini.tmpl"
           [ -f "$cfg" ] || cfg="dot_config/foot/foot.ini.tmpl"
-          foot --check-config --config="$cfg"
+          chezmoi="$RUNNER_TEMP/chezmoi-bin/chezmoi"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          touch "$tmp/chezmoi.toml"
+          render() {
+            "$chezmoi" --config="$tmp/chezmoi.toml" execute-template < "$cfg"
+          }
+          render > "$tmp/foot.ini"
+          foot --check-config --config="$tmp/foot.ini" > "$tmp/check.log" 2>&1 || {
+            cat "$tmp/check.log"
+            exit 1
+          }
+          cat "$tmp/check.log"
+          if grep -i 'deprecated:' "$tmp/check.log"; then
+            exit 1
+          fi
+
+          # Exercise the boundary and future releases even on an older runner.
+          mkdir "$tmp/bin" "$tmp/empty"
+          cat > "$tmp/bin/foot" <<'EOF'
+          #!/bin/sh
+          printf 'foot version: %s +ime\n' "$FOOT_TEST_VERSION"
+          EOF
+          chmod +x "$tmp/bin/foot"
+
+          for version in 1.25.0 1.26.0 1.27.0 1.28.0 2.0.0; do
+            PATH="$tmp/bin:$PATH" FOOT_TEST_VERSION="$version" render > "$tmp/fixture.ini"
+            if [ "$version" = 1.25.0 ]; then
+              expected=colors
+            else
+              expected=colors-dark
+            fi
+            grep -Fx "[$expected]" "$tmp/fixture.ini"
+            test "$(grep -Ec '^\[colors(-dark)?\] "$tmp/fixture.ini")" = 1
+            grep -Fx 'font=Hack:size=11' "$tmp/fixture.ini"
+            # The dialect must be the only difference in the rendered config.
+            sed -E 's/^\[colors(-dark)?\]$/[colors]/' "$tmp/fixture.ini" > "$tmp/normalized.ini"
+            sed -E 's/^\[colors(-dark)?\]$/[colors]/' "$tmp/foot.ini" > "$tmp/real-normalized.ini"
+            cmp "$tmp/normalized.ini" "$tmp/real-normalized.ini"
+          done
+
+          PATH="$tmp/empty" render > "$tmp/no-foot.ini"
+          grep -Fx '[colors-dark]' "$tmp/no-foot.ini"
+          PATH="$tmp/bin:$PATH" FOOT_TEST_VERSION=unknown render > "$tmp/unknown.ini"
+          grep -Fx '[colors-dark]' "$tmp/unknown.ini"
