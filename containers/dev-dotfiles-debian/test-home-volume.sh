@@ -83,7 +83,7 @@ import tomllib
 with open(sys.argv[1], "rb") as config_file:
     config = tomllib.load(config_file)
 assert config["model"] == "gpt-6.2-sol"
-assert config["model_reasoning_effort"] == "high"
+assert config["model_reasoning_effort"] == "medium"
 assert config["tui"]["alternate_screen"] == "never"
 assert config["tui"]["raw_output_mode"] is True
 PY
