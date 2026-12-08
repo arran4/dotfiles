@@ -135,8 +135,7 @@ assert(terminal.name == "xterm",
   "runtime foot and qterminal fallbacks must still fall through when neither is installed")
 
 local footConfig = readFile("dot_config/foot/foot.ini.tmpl")
-assert(footConfig:find("\n[colors]\n", 1, true), "Foot config must use the compatible [colors] section")
-assert(not footConfig:find("\n[colors-dark]\n", 1, true), "Foot config must not use unsupported [colors-dark]")
+-- Foot's version-dependent section is exercised by the dedicated Foot workflow.
 local configuredFont = assert(
   footConfig:match("\nfont=([^\r\n]+)"),
   "Foot config must define a font"
