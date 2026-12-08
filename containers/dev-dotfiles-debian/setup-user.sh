@@ -63,7 +63,7 @@ junie --version
   echo "- Codex: $(codex --version 2>/dev/null || echo 'Unknown')"
   echo "- Antigravity: $(agy --version 2>/dev/null || echo 'Unknown')"
   # Do not exit awk early: pip must finish writing to avoid SIGPIPE under pipefail.
-  MINI_SWE_VERSION=$(python3 -m pip show mini-swe-agent 2>/dev/null | awk '/^Version:/ {print $2}')
+  MINI_SWE_VERSION=$(/opt/pipx/venvs/mini-swe-agent/bin/python -m pip show mini-swe-agent 2>/dev/null | awk '/^Version:/ {print $2}')
   echo "- Mini SWE Agent: ${MINI_SWE_VERSION:-Unknown}"
   echo "- OpenCode AI: $(opencode --version 2>/dev/null || echo 'Unknown')"
   echo "- Claude Code: $(claude --version 2>/dev/null || echo 'Unknown')"
@@ -122,7 +122,7 @@ cp "/home/${USER_NAME}/.bash_history" "/home/${USER_NAME}/.zsh_history"
   command -v dockerd >/dev/null || { echo "dockerd missing"; false; };
   docker buildx version >/dev/null || { echo "docker buildx unavailable"; false; };
   docker compose version >/dev/null || { echo "docker compose unavailable"; false; };
-  python3 -m pip show mini-swe-agent >/dev/null || { echo "mini-swe-agent version check failed"; false; };
+  /opt/pipx/venvs/mini-swe-agent/bin/python -m pip show mini-swe-agent >/dev/null || { echo "mini-swe-agent version check failed"; false; };
   opencode --version >/dev/null || { echo "opencode version check failed"; false; };
   opencode serve --help >/dev/null || { echo "opencode serve unavailable"; false; };
   case "$(claude --help 2>&1)" in *--dangerously-skip-permissions*) ;; *) echo "claude sandbox launch flag unavailable"; false;; esac;
