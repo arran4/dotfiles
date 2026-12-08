@@ -17,10 +17,16 @@ lines=65535
 [url]
 launch=xdg-open ${url}
 
-# Use the long-supported [colors] section rather than the newer light/dark
-# variants so this configuration also works with packaged Foot versions that
-# reject [colors-dark].
-[colors]
+# Foot 1.26 renamed [colors] to [colors-dark]; 1.28 removed the old name.
+# Detect at render time rather than persisting the version at chezmoi init.
+{{- $section := "colors-dark" }}
+{{- if $foot := lookPath "foot" }}
+  {{- $version := regexFind "[0-9]+[.][0-9]+[.][0-9]+" (output "sh" "-c" "\"$1\" --version 2>&1 || true" "sh" $foot) }}
+  {{- if and $version (semverCompare "<1.26.0" $version) }}
+    {{- $section = "colors" }}
+  {{- end }}
+{{- end }}
+[{{ $section }}]
 background=05070a
 foreground=f0f6fc
 # Keep the terminal translucent while preserving the dark theme.
