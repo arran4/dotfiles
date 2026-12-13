@@ -3,7 +3,7 @@
 run\-dev\-podman.sh \- launch the project development image through Podman
 .SH SYNOPSIS
 .nf
-\fBrun\-dev\-podman.sh [OPTIONS]\fR
+\fBrun\-dev\-podman.sh [OPTIONS] [\-\- command [args...]]\fR
 .fi
 .SH DESCRIPTION
 Run the published Debian development image as a project\-specific sandbox using the current working directory as /workspace. The launcher chooses a sandbox name, pulls the published image by default, inspects its seeded\-home capability, and sets up project home and workspace storage. It does not mount the host home directory or host container\-engine socket. For supported image layouts, upgrades and auth persistence, see containers/dev\-dotfiles\-debian/README.md in this repository.
@@ -40,6 +40,9 @@ Alias for the no-workspace-mount option.
 Request NVIDIA GPU access for the outer container.
 Requires host NVIDIA Container Toolkit configuration and device permissions.
 Host Ollama does not require this option.
+.TP
+.B \-\- command [args...]
+Run the specified command after normal image initialization instead of the shell. Arguments are forwarded unchanged. Cannot be combined with OpenCode server mode or replace the command of an existing retained container.
 .SH ENVIRONMENT
 .TP
 .B DEV_GPU
