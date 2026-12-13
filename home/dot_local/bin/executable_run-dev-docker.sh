@@ -308,7 +308,7 @@ fi
 # Move the original -- and command arguments after the image.
 set -- "$@" "$image"
 while [ "$command_arg_count" -gt 0 ]; do
-  set -- "$@" "docker"
+  set -- "$@" "$1"
   shift
   command_arg_count=$((command_arg_count - 1))
 done
