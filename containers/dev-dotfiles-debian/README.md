@@ -212,7 +212,14 @@ Podman uses pasta TCP forwarding to reach host-loopback Ollama at http://127.0.0
 
 GPU access is independent of host Ollama: it is off by default. `--gpu` or DEV_GPU=all requests NVIDIA CDI devices with Podman (host NVIDIA Container Toolkit/CDI configuration, crun and suitable device permissions required) or Docker's --gpus all (host NVIDIA runtime required). This gives the outer development container GPU access, not automatic GPU access to nested Docker children; those require their own runtime configuration. Validate actual GPU workloads on the host. Private nested Docker continues to work as before, with its existing privileged-mode caveat.
 
-The image entrypoint also accepts an explicit `-- command [args...]` directly after the image name, after common initialization; existing zsh arguments remain compatible.
+The host launchers accept `-- command [args...]` to run an explicit command after common image initialization instead of opening zsh:
+
+```sh
+run-dev-podman.sh -- codex resume
+run-dev-docker.sh -- agy --continue
+```
+
+Arguments are passed verbatim. Omit the command to use the normal shell. Explicit commands cannot be combined with OpenCode server mode, and an existing retained container cannot be restarted with a replacement command. Use the engine's explicit exec operation or recreate the outer container without deleting named volumes. The image must support explicit entrypoint commands.
 
 ### Image-managed agent skills and browser
 

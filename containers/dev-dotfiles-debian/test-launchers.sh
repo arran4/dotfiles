@@ -302,6 +302,25 @@ for engine in podman docker; do
   assert_line '127.0.0.1:4096:4096'
   assert_absent_fragment 'dst=/workspace'
 
+  # Explicit commands preserve argument boundaries and appear after the image.
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" -- codex resume --last 'two words' '' '$(literal)' > "$tmp/output"
+  assert_line 'DEV_ENTRYPOINT_MODE=command'
+  tail -n 8 "$tmp/output" > "$tmp/tail"
+  printf '%s\n' 'ghcr.io/arran4/dev-dotfiles-debian:latest' '--' codex resume --last 'two words' '' '$(literal)' > "$tmp/expected"
+  cmp "$tmp/expected" "$tmp/tail"
+  : > "$MOCK_LOG"
+  if "$launcher" -- > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected missing command rejection' >&2; exit 1
+  fi
+  if "$launcher" --opencode -- codex > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected conflicting entrypoint rejection' >&2; exit 1
+  fi
+  if MOCK_EXISTING_CONTAINER=1 "$launcher" --persist-container -- codex > "$tmp/output" 2> "$tmp/error"; then
+    echo 'Expected retained command replacement rejection' >&2; exit 1
+  fi
+  assert_no_call "$engine start "
+  assert_no_call "$engine run "
+
   # Default nested security needs a real /dev/fuse host device.
   if [ ! -c /dev/fuse ]; then
     : > "$MOCK_LOG"

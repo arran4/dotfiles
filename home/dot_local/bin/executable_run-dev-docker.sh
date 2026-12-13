@@ -18,7 +18,7 @@ opencode_bind=${DEV_OPENCODE_BIND:-0.0.0.0}
 ollama_url=${DEV_OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
 
 usage() {
-  echo 'Usage: run-dev-docker.sh [--podman-security=nested|unconfined|privileged|off] [--persist-container|--ephemeral-container] [--no-home-volume] [--no-workspace-mount] [--opencode] [--gpu] [--local] [--no-workspace]' >&2
+  echo 'Usage: run-dev-docker.sh [--podman-security=nested|unconfined|privileged|off] [--persist-container|--ephemeral-container] [--no-home-volume] [--no-workspace-mount] [--opencode] [--gpu] [--local] [--no-workspace] [-- command [args...]]' >&2
 }
 
 while [ "$#" -gt 0 ]; do
@@ -31,11 +31,24 @@ while [ "$#" -gt 0 ]; do
     --local) opencode_bind=127.0.0.1 ;;
     --opencode) entrypoint_mode=opencode ;;
     --gpu) gpu=all ;;
+    --) break ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
   shift
 done
+# Keep the original command vector in positional parameters until engine
+# arguments have been appended. No eval or shell quoting round-trip.
+command_arg_count=$#
+if [ "$command_arg_count" -gt 0 ]; then
+  if [ "$command_arg_count" -lt 2 ] || [ -z "$2" ]; then
+    echo 'Missing command after --.' >&2; exit 2
+  fi
+  if [ "$entrypoint_mode" = opencode ]; then
+    echo '--opencode cannot be combined with an explicit command.' >&2; exit 2
+  fi
+  entrypoint_mode=command
+fi
 case "$podman_security" in
   nested|unconfined|privileged|off) ;;
   *) echo 'Podman security must be nested, unconfined, privileged or off.' >&2; exit 2 ;;
@@ -142,6 +155,9 @@ handle_existing_container() {
       exit 1
     fi
     if [ "$container_persist" = 1 ]; then
+      if [ "$entrypoint_mode" = command ]; then
+        echo 'Cannot replace the command of a retained container; use a separate engine exec or recreate explicitly.' >&2; exit 1
+      fi
       if ! old_mode=$(docker inspect --format '{{index .Config.Labels "io.github.arran4.dev-entrypoint-mode"}}' "$container"); then
         echo "Cannot verify existing entrypoint mode for $container." >&2; exit 1
       fi
@@ -196,7 +212,7 @@ if [ "$entrypoint_mode" = opencode ]; then
   fi
 fi
 
-set -- run
+set -- "$@" run
 # OpenCode is a foreground server and can run without a terminal.
 if [ "$entrypoint_mode" != opencode ] || { [ -t 0 ] && [ -t 1 ]; }; then
   set -- "$@" -it
@@ -289,4 +305,11 @@ if [ "$dind" = 1 ]; then
     set -- "$@" --mount "type=volume,src=dev-agent-${name}-docker,dst=/var/lib/docker"
   fi
 fi
-exec docker "$@" "$image"
+# Move the original -- and command arguments after the image.
+set -- "$@" "$image"
+while [ "$command_arg_count" -gt 0 ]; do
+  set -- "$@" "docker"
+  shift
+  command_arg_count=$((command_arg_count - 1))
+done
+exec docker "$@"
