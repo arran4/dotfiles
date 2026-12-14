@@ -303,10 +303,10 @@ for engine in podman docker; do
   assert_absent_fragment 'dst=/workspace'
 
   # Explicit commands preserve argument boundaries and appear after the image.
-  MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" -- codex resume --last 'two words' '' '$(literal)' > "$tmp/output"
+  MOCK_SEED_LABEL=1 SANDBOX_NAME=check "$launcher" -- codex resume --last 'two words' '' "\$(literal)" > "$tmp/output"
   assert_line 'DEV_ENTRYPOINT_MODE=command'
   tail -n 8 "$tmp/output" > "$tmp/tail"
-  printf '%s\n' 'ghcr.io/arran4/dev-dotfiles-debian:latest' '--' codex resume --last 'two words' '' '$(literal)' > "$tmp/expected"
+  printf '%s\n' 'ghcr.io/arran4/dev-dotfiles-debian:latest' '--' codex resume --last 'two words' '' "\$(literal)" > "$tmp/expected"
   cmp "$tmp/expected" "$tmp/tail"
   : > "$MOCK_LOG"
   if "$launcher" -- > "$tmp/output" 2> "$tmp/error"; then

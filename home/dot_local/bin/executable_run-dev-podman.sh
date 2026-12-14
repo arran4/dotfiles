@@ -47,7 +47,7 @@ if [ "$command_arg_count" -gt 0 ]; then
   if [ "$entrypoint_mode" = opencode ]; then
     echo '--opencode cannot be combined with an explicit command.' >&2; exit 2
   fi
-  entrypoint_mode=command
+  entrypoint_mode='command'
 fi
 case "$podman_security" in
   nested|unconfined|privileged|off) ;;
