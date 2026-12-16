@@ -44,9 +44,11 @@
 [rerere]
   enabled = 1
 
+{{/* General helpers must precede host-specific resets. */}}
+{{ if or (ne (index . "gitCredentialOAuthLocation") "") (ne (index . "gitCredentialManagerLocation") "") }}
 [credential]
 {{ if ne (index . "gitCredentialOAuthLocation") "" }}
-  {{ if ne (index . "gitCredentialLibSecretLocation") "" }}
+  {{ if and (not (index . "headless")) (ne (index . "gitCredentialLibSecretLocation") "") }}
   helper = {{ index . "gitCredentialLibSecretLocation" }}
   {{ else }}
   helper = cache --timeout 5184000 # 60 days
@@ -60,8 +62,7 @@
   credentialStore = cache
   cacheOptions = "--timeout 5184000"
   helper = {{ index $ "gitCredentialManagerLocation" }}
-{{ else }}
-  helper = manager
+{{ end }}
 {{ end }}
 
 [credential "https://github.com"]
