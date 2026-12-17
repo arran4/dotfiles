@@ -28,6 +28,16 @@ chmod +x "$tmp/gh"
 cat > "$tmp/glab fixture" <<'MOCK'
 #!/bin/sh
 set -eu
+if [ "$*" = 'config get client_id --host gitlab.arran.net.au' ]; then
+    test "$GLAB_CHECK_UPDATE" = false
+    test "$GLAB_NO_PROMPT" = true
+    case "${MOCK_GLAB_ID:-}" in
+        configured) printf 'fixture-application-id\n' ;;
+        blank) printf ' \n' ;;
+        *) printf 'fixture-private-error\n' >&2; exit 1 ;;
+    esac
+    exit 0
+fi
 test "$*" = 'auth git-credential get'
 input=$(cat)
 printf '%s\n' "$input" | grep -Fxq 'host=gitlab.arran.net.au'
@@ -158,4 +168,20 @@ if git config --global --get-regexp '^credential\..*helper$'; then
     echo 'Unexpected credential helper on host without helpers' >&2
     exit 1
 fi
+# Render the login probe and check success, missing/blank IDs, and the environment override.
+"$chezmoi" --config "$tmp/chezmoi.toml" \
+    --source "$tmp/source" --destination "$HOME" \
+    execute-template --override-data "$(printf '{"glabLocation":"%s"}' "$tmp/glab fixture")" \
+    < "$repo/home/.chezmoitemplates/glab-setup-check.tmpl" > "$tmp/glab-check"
+unset GITLAB_CLIENT_ID
+test -z "$(MOCK_GLAB_ID=configured sh "$tmp/glab-check")"
+for mode in blank missing; do
+    output="$(MOCK_GLAB_ID="$mode" sh "$tmp/glab-check" 2>&1)"
+    grep -Fq 'GitLab OAuth Application ID not configured' <<< "$output"
+    if grep -Fq 'fixture-private-error' <<< "$output"; then
+        echo 'glab probe leaked private output' >&2
+        exit 1
+    fi
+done
+test -z "$(GITLAB_CLIENT_ID=fixture-override MOCK_GLAB_ID=missing sh "$tmp/glab-check")"
 echo 'Git credential configuration regression tests passed'

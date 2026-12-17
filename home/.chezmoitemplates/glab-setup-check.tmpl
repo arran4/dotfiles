@@ -1,0 +1,9 @@
+{{ if index . "glabLocation" -}}
+if [ ! -x '{{ index . "glabLocation" | replace "'" "'\"'\"'" }}' ]; then
+  printf '%s\n' 'Configured glab executable is missing; rerun chezmoi init to refresh helper detection.'
+elif command -v sh >/dev/null 2>&1; then
+  if ! sh -c 'if [ -n "${GITLAB_CLIENT_ID:-}" ]; then exit 0; fi; id=$(GLAB_CHECK_UPDATE=false GLAB_NO_PROMPT=true "$1" config get client_id --host gitlab.arran.net.au </dev/null 2>/dev/null) || exit 1; case "$id" in *[![:space:]]*) exit 0;; *) exit 1;; esac' sh '{{ index . "glabLocation" | replace "'" "'\"'\"'" }}'; then
+    printf '%s\n' 'GitLab OAuth Application ID not configured or could not be read for this user. For device login: glab config set client_id APPLICATION_ID -g --host gitlab.arran.net.au; glab auth login --hostname gitlab.arran.net.au --git-protocol https --device'
+  fi
+fi
+{{- end }}
