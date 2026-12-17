@@ -22,3 +22,11 @@ fi
 # generatedTime comes from .chezmoi.toml.tmpl to avoid churn from the {{`now`}}
 # function changing on every re-apply.
 echo "Chezmoi last generated {{ .generatedTime }}"
+
+# Keep login checks local and non-interactive; do not probe the API or keyring.
+case $- in
+  *i*)
+{{ template "glab-setup-check.tmpl" $ }}
+    :
+    ;;
+esac
