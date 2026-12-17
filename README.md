@@ -84,10 +84,12 @@ I prefer **Zsh** for interactive shells, **tmux** for terminal sessions, Git and
 
 | System | GitHub and GitLab CLIs |
 | --- | --- |
-| Gentoo | `sudo emerge dev-vcs/gh dev-vcs/glab` |
+| Gentoo | `sudo emerge dev-util/github-cli dev-util/gitlab-cli` |
 | Debian/Ubuntu | Install `gh` via [GitHub CLI's packaging instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); `sudo apt install glab` |
 | Arch | `sudo pacman -S github-cli glab` |
 | macOS | `brew install gh glab` |
+
+For the self-hosted GitLab instance, the Git template prefers `glab auth git-credential` when glab is detected, otherwise retaining the existing generic helper configuration. Authenticate as the account that runs Git; a root login does not authenticate an ordinary user. For device authentication, create a non-confidential OAuth application with device authorization enabled, configure its application ID locally with `glab config set client_id APPLICATION_ID -g --host gitlab.arran.net.au`, then run `glab auth login --hostname gitlab.arran.net.au --git-protocol https --device`. Use separate applications per machine and never commit client IDs, tokens or glab credential files. If glab is installed but not authenticated, authenticate it before using Git, or use a local Git configuration override to select a different helper. For root-operated repositories such as etckeeper, configure and test credentials separately as root, including from a system service; chezmoi does not manage their repository-local config.
 
 Other occasional installs: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest` and [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager). The development image bundles its own tools.
 

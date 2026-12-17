@@ -25,8 +25,19 @@ printf 'username=fixture\npassword=synthetic-test-value\n'
 MOCK
 chmod +x "$tmp/gh"
 
+cat > "$tmp/glab fixture" <<'MOCK'
+#!/bin/sh
+set -eu
+test "$*" = 'auth git-credential get'
+input=$(cat)
+printf '%s\n' "$input" | grep -Fxq 'host=gitlab.arran.net.au'
+printf '%s\n' "$input" | grep -Fxq 'username=oauth2'
+printf 'username=oauth2\npassword=synthetic-glab-value\n'
+MOCK
+chmod +x "$tmp/glab fixture"
+
 render() {
-    local headless="$1" oauth="$2" libsecret="$3" manager="$4" gh="$5"
+    local headless="$1" oauth="$2" libsecret="$3" manager="$4" gh="$5" glab="${6:-}"
     local data
     data="$(printf '{
         "headless":%s,
@@ -34,6 +45,7 @@ render() {
         "gitCredentialLibSecretLocation":"%s",
         "gitCredentialManagerLocation":"%s",
         "ghLocation":"%s",
+        "glabLocation":"%s",
         "gitPagerLocation":"",
         "lessLocation":"",
         "neovimLocation":"",
@@ -41,7 +53,7 @@ render() {
         "sourceTreeLocation":"",
         "openDiffLocation":"",
         "gpgconfigured":false
-    }' "$headless" "$oauth" "$libsecret" "$manager" "$gh")"
+    }' "$headless" "$oauth" "$libsecret" "$manager" "$gh" "$glab")"
     "$chezmoi" --config "$tmp/chezmoi.toml" \
         --source "$tmp/source" --destination "$HOME" \
         execute-template --override-data "$data" \
@@ -92,6 +104,34 @@ assert_gh
 render false '' '' /fixture/manager "$tmp/gh"
 test "$(git config --global --get-all credential.helper)" = /fixture/manager
 assert_gh
+
+# Prefer glab for the self-hosted instance, without affecting gh or Gist.
+for headless in true false; do
+    render "$headless" /fixture/oauth /fixture/libsecret '' "$tmp/gh" "$tmp/glab fixture"
+    output="$(fill gitlab.arran.net.au)"
+    grep -Fxq 'username=oauth2' <<< "$output"
+    grep -Fxq 'password=synthetic-glab-value' <<< "$output"
+    assert_gh
+done
+render false '' '' /fixture/manager "$tmp/gh" "$tmp/glab fixture"
+output="$(fill gitlab.arran.net.au)"
+grep -Fxq 'password=synthetic-glab-value' <<< "$output"
+assert_gh
+
+# A repository-local helper reset (as used by etckeeper) remains authoritative.
+git init -q "$tmp/local-repo"
+git -C "$tmp/local-repo" config --local --add credential.helper ''
+git -C "$tmp/local-repo" config --local --add credential.helper "!\"$tmp/glab fixture\" auth git-credential"
+output="$(cd "$tmp/local-repo" && fill gitlab.arran.net.au)"
+grep -Fxq 'password=synthetic-glab-value' <<< "$output"
+
+# Without glab, retain the existing GCM PAT configuration.
+render false '' '' /fixture/manager "$tmp/gh"
+test "$(git config --global --get 'credential.https://gitlab.arran.net.au.gitLabAuthModes')" = pat
+if git config --global --get-all 'credential.https://gitlab.arran.net.au.helper'; then
+    echo 'Unexpected GitLab helper on host without glab' >&2
+    exit 1
+fi
 
 render true '' '' '' ''
 if git config --global --get-regexp '^credential\..*helper$'; then
