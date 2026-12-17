@@ -200,10 +200,9 @@
 [include]
   path = ~/.gitconfig.d/config.local
 {{- end }}
-{{- if stat (joinPath .chezmoi.homeDir ".gitconfig.local") }}
 [include]
-  path = ~/.gitconfig.local # Allow for local overrides
-{{- end }}
+  # Git ignores a missing include. Allow local overrides created after rendering.
+  path = ~/.gitconfig.local
 
 [grep]
   lineNumber = true

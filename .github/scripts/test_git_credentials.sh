@@ -125,6 +125,26 @@ git -C "$tmp/local-repo" config --local --add credential.helper "!\"$tmp/glab fi
 output="$(cd "$tmp/local-repo" && fill gitlab.arran.net.au)"
 grep -Fxq 'password=synthetic-glab-value' <<< "$output"
 
+# A local override created after rendering must work without re-rendering.
+render true '' '' '' "$tmp/gh"
+cat > "$tmp/local-gh" <<'MOCK'
+#!/bin/sh
+cat >/dev/null
+printf 'username=local-fixture\npassword=synthetic-local-value\n'
+MOCK
+chmod +x "$tmp/local-gh"
+git config --file "$HOME/.gitconfig.local" --replace-all 'credential.https://github.com.helper' ''
+git config --file "$HOME/.gitconfig.local" --add 'credential.https://github.com.helper' "!$tmp/local-gh"
+output="$(fill github.com)"
+grep -Fxq 'password=synthetic-local-value' <<< "$output"
+render true '' '' '' "$tmp/gh"
+output="$(fill github.com)"
+grep -Fxq 'password=synthetic-local-value' <<< "$output"
+output="$(fill gist.github.com)"
+grep -Fxq 'password=synthetic-test-value' <<< "$output"
+rm "$HOME/.gitconfig.local"
+assert_gh
+
 # Without glab, retain the existing GCM PAT configuration.
 render false '' '' /fixture/manager "$tmp/gh"
 test "$(git config --global --get 'credential.https://gitlab.arran.net.au.gitLabAuthModes')" = pat
