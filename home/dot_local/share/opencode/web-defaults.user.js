@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OpenCode local web defaults
 // @namespace    https://github.com/arran4/dotfiles
-// @version      1.0.0
+// @version      1.0.1
 // @description  Seed preferred settings on a fresh local OpenCode web profile (including auto-approval).
 // @match        http://127.0.0.1/*
 // @match        http://localhost/*
@@ -34,7 +34,10 @@
   try {
     // A default, not a policy: never overwrite an existing settings document.
     // Clearing site storage intentionally allows the defaults to be seeded again.
-    if (localStorage.getItem("settings.v3") === null) {
+    // OpenCode 2.6 migrates the legacy settings key to the global namespace.
+    // A profile with either key is already configured; do not seed over it.
+    if (localStorage.getItem("settings.v3") === null &&
+        localStorage.getItem("opencode.global.dat:settings.v3") === null) {
       localStorage.setItem("settings.v3", JSON.stringify(defaults));
     }
   } catch {

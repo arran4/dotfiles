@@ -2,7 +2,7 @@
 
 The [Dockerfile](Dockerfile) builds a Debian-based development image with chezmoi-managed dotfiles, CLI tools, coding agents and optional nested container engines.
 
-The image includes the pinned upstream `ast-grep` CLI for amd64 and arm64 (`ast-grep --version`). The deprecated `sg` alias is intentionally omitted because it conflicts with the system utility. Docker and Podman use the **same image**: `ghcr.io/arran4/dev-dotfiles-debian:latest`. This page documents image-specific operation and recovery; start with the [root README](../../README.md) for the personal machine bootstrap.
+The image includes the pinned, checksum-verified upstream `ast-grep` CLI (0.51.4) for amd64 and arm64 (`ast-grep --version`). The deprecated `sg` alias is intentionally omitted because it conflicts with the system utility. Docker and Podman use the **same image**: `ghcr.io/arran4/dev-dotfiles-debian:latest`. This page documents image-specific operation and recovery; start with the [root README](../../README.md) for the personal machine bootstrap.
 
 ## Start a project
 
@@ -115,6 +115,28 @@ gh workflow run ci.yml --repo arran4/dotfiles --ref main \
 
 This prepares a new version tag, then dispatches `publish-tag` to build and publish the image and release assets. It refreshes unpinned downloads by pulling the base image and rebuilding without cache; explicit Dockerfile pins are still honoured. To recover an existing release, dispatch `publish-tag` on the relevant tag and use `force_release=true` if a rebuild is necessary. Old tags run the workflow revision they contain. Existing tags are never overwritten, and older releases cannot move stable aliases backwards.
 
+### Tool version selection
+
+The release refresh above updates packages from Debian stable, NodeSource and GitHub's apt repository, and re-resolves the floating upstream installers. The Dockerfile also exposes build arguments for separately installed tools. A normal build defaults to the current LTS Node.js line (26.x) and the pinned Go 1.27.5 toolchain, rather than Debian's older Go compiler. Go's native toolchain selection still honours a project's requirements.
+
+| Tools | Build arguments | Default |
+| --- | --- | --- |
+| Debian packages | `DEBIAN_RELEASE` | stable |
+| Node.js | `NODE_MAJOR` | 26 (LTS); latest patch from NodeSource |
+| Go | `GO_VERSION`, `GO_SHA256_AMD64`, `GO_SHA256_ARM64` | 1.27.5 |
+| OpenCode | `OPENCODE_VERSION`, `OPENCODE_SHA256_AMD64`, `OPENCODE_SHA256_ARM64` | 2.6.6 |
+| ast-grep | `AST_GREP_VERSION`, `AST_GREP_SHA256_AMD64`, `AST_GREP_SHA256_ARM64` | 0.51.4 |
+| Codex, GitLab CLI, chezmoi | `CODEX_RELEASE`, `GLAB_RELEASE`, `CHEZMOI_RELEASE` | latest; explicit release selector supported by the installer |
+| Claude, Copilot, Qwen, Playwright CLI | `CLAUDE_CODE_VERSION`, `COPILOT_CLI_VERSION`, `QWEN_CODE_VERSION`, `PLAYWRIGHT_CLI_VERSION` | latest npm release |
+| Mini SWE Agent and yq | `MINI_SWE_AGENT_VERSION`, `YQ_VERSION` | unset: current PyPI release |
+| Go-installed CLIs | `CLI_PROXY_API_VERSION`, `GOSUBC_VERSION`, `G2_VERSION`, `HEADER_VERSION`, `RNTOCASE_VERSION` | latest published module |
+| txtar | `TXTAR_REF` | main (build a checkout; supports tag/branch) |
+| Flutter | `FLUTTER_CHANNEL` | stable (can also select a Git tag) |
+| Junie | `JUNIE_VERSION` | unset: latest supported installer release; accepts upstream build/version ID |
+| Antigravity | official installer | latest; its installer does not advertise a version selector |
+
+When changing a native archive version (Go, OpenCode, ast-grep), supply the matching published SHA-256 for **both** architectures. A mismatch fails the build. GitLab CLI validates the downloaded distribution package against the selected release's checksum list. The other upstream installers/package managers retain their own resolution and integrity rules. This is not a fully reproducible image: released package contents and floating selectors advance over time. The startup MOTD and build logs expose installed versions.
+
 To upgrade a **disposable** seeded sandbox: back up important files in its home volume, exit, then rerun the launcher with the same project name to pull the current image. The named home volume remains. To upgrade a **persistent** outer container: first back up writable-layer-only data, stop and remove **only the outer container** (never use `--volumes`), then relaunch. Restarting a retained container cannot change its image, mounts, timezone or privileges. Validate the new home before removing backups.
 
 ## Persistence
@@ -170,7 +192,7 @@ A failed `gh auth status` is not itself proof that credentials expired. Distingu
 
 ## Coding agents and local AI
 
-The image includes Codex, Antigravity (`agy`), OpenCode, Claude Code, GitHub Copilot CLI, Qwen and Mini SWE Agent, plus common CLI build tools (Go, Java, Python, Node, Flutter, Git, `gh`, `glab`, tmux, Vim/Neovim, Podman, Docker, ShellCheck and more). Hyprland/KDE desktop tools, `difftastic` and `zellij` are not part of the image.
+The image includes Codex, Antigravity (`agy`), OpenCode, Claude Code, GitHub Copilot CLI, Qwen and Mini SWE Agent, plus common CLI build tools (Go, Java, Python, Node, Flutter, Git, `gh`, `glab`, tmux, Vim/Neovim, Podman, Docker, ShellCheck and more). GitHub Copilot now uses the supported `@github/copilot` package and the `copilot` command; the older unsupported `@githubnext/github-copilot-cli` package is no longer installed. `github-copilot-cli` remains a compatibility command that invokes the current CLI, not an emulation of the old subcommands or authentication flow. Hyprland/KDE desktop tools, `difftastic` and `zellij` are not part of the image.
 
 **Codex:** A fresh image-seeded `~/.codex/config.toml` sets model `gpt-6.1-sol` at high reasoning effort with `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`. That disables the inner approval/sandbox mechanisms: **the outer container's trust boundary and mount choices matter**. The TUI defaults to normal scrollback (`alternate_screen = "never"`) and raw transcript output; modify `~/.codex/config.toml` or use `/raw` if desired. Existing user config is preserved on initial skeleton creation; seed updates have the caveats above.
 
@@ -183,7 +205,7 @@ recreating the outer container, retaining the named home volume.
 
 ### OpenCode server mode and GPU access
 
-The development image installs the official, checksum-verified OpenCode V2.4.5 native CLI (amd64 baseline or arm64), with the upstream `opencode2` alias. It uses the same initialization, project home, workspace and private nested Docker daemon as the interactive shell.
+The development image installs the official, checksum-verified OpenCode V2.6.6 native CLI (amd64 baseline or arm64), with the upstream `opencode2` alias. It uses the same initialization, project home, workspace and private nested Docker daemon as the interactive shell. A fresh 2.6-series browser profile may show **Connect to a server**; use the server's pairing link or its password option instead of assuming HTTP authentication completes the web client's connection.
 
 ```sh
 cd ~/src/project
@@ -206,7 +228,7 @@ The server runs in the foreground on port 4096, published on all IPv4 host inter
 
 The OpenCode web UI stores its preferences in browser localStorage, independently of the container and Ollama provider configuration. To opt into the dotfiles defaults, install [the document-start userscript](../../home/dot_local/share/opencode/web-defaults.user.js) in a userscript manager (e.g. Violentmonkey) once per browser profile, after applying dotfiles (local copy: `~/.local/share/opencode/web-defaults.user.js`). It runs only on HTTP loopback port 4096. No browser extension is installed automatically. The script must run before OpenCode first initializes its settings on that origin; existing settings are left untouched. Browser origins such as localhost and 127.0.0.1 have independent storage.
 
-The script records only eight changes from the production v2.4.5 web defaults: show turn diffs, queue follow-ups, tab groups, shared side panel, vertical tabs, auto-approve permissions, agent notifications and error notifications. **Auto-approval applies to new web settings for all projects on that origin; install this script only for trusted local development containers.** It is not a server-wide permission override. You can change any preference in the UI afterwards without the script resetting it. The script does not export or import model selection, credentials, server connections, project state or sessions. Existing container configuration, including Ollama provider injection, is unchanged. Recheck the storage key and factory defaults when upgrading OpenCode.
+The script records only eight changes from the production v2.4.5 web defaults: show turn diffs, queue follow-ups, tab groups, shared side panel, vertical tabs, auto-approve permissions, agent notifications and error notifications. **Auto-approval applies to new web settings for all projects on that origin; install this script only for trusted local development containers.** It is not a server-wide permission override. You can change any preference in the UI afterwards without the script resetting it. The script does not export or import model selection, credentials, server connections, project state or sessions. Existing container configuration, including Ollama provider injection, is unchanged. OpenCode 2.6.6 migrates the seeded legacy `settings.v3` values into its newer `opencode.global.dat:settings.v3` browser key; the eight values were verified in a fresh local browser profile. Recheck the storage key and factory defaults on future upgrades.
 
 Podman uses pasta TCP forwarding to reach host-loopback Ollama at http://127.0.0.1:11434/v1, including for the interactive shell. Docker server mode adds host.docker.internal via host-gateway; host Ollama must listen on an address reachable from the Docker bridge (restrict access with a firewall). DEV_OLLAMA_BASE_URL overrides either default. V2 automatically discovers compatible models; the old exact image-seeded V1 config is migrated, while modified configs and JSONC are left alone. The default denies build-agent subagents as in the standalone launcher. Further settings can be configured in the persistent project home.
 
@@ -229,9 +251,9 @@ The image also ships `playwright-cli` with a shared headless Chromium shell, int
 
 ### Additional project CLIs
 
-The image installs Go-built `gosubc`, `g2`, `header`, and `rntocase` at their latest published module versions, with `GOBIN=/usr/local/bin` and `GOTOOLCHAIN=auto`. This is intentionally not reproducibly pinned: `@latest` may change between builds and lag source branches. The Dockerfile logs resolved build information.
+The image installs Go-built `gosubc`, `g2`, `header`, and `rntocase` at their latest published module versions by default (or explicit versions via the build arguments above), with `GOBIN=/usr/local/bin` and `GOTOOLCHAIN=auto`. This is intentionally not reproducibly pinned: `@latest` may change between builds and lag source branches. The Dockerfile logs resolved build information.
 
-`txtar` is built from the latest main-branch source instead, because its current module path does not match the public GitHub import path. It records the Git revision and runs a smoke test for archive commands. These installed executables are distinct from agent skills.
+`txtar` is built from the latest main-branch source by default (`TXTAR_REF` can select a tag or branch) instead, because its current module path does not match the public GitHub import path. It records the Git revision and runs a smoke test for archive commands. These installed executables are distinct from agent skills.
 
 ## Verification
 

@@ -39,6 +39,17 @@ for (const existing of ["{}", "invalid", "null", ""]) {
   run(storage);
   assert.equal(storage.get(key), existing);
 }
+for (const existing of [custom, "{}", "invalid", "null", ""]) {
+  const storage = new Map([["opencode.global.dat:settings.v3", existing]]);
+  run(storage);
+  assert.equal(storage.get("opencode.global.dat:settings.v3"), existing);
+  assert.equal(storage.has(key), false);
+}
+const both = new Map([[key, custom], ["opencode.global.dat:settings.v3", "{}"]]);
+run(both);
+assert.equal(both.get(key), custom);
+assert.equal(both.get("opencode.global.dat:settings.v3"), "{}");
+
 const localhost = new Map();
 run(localhost, "http://localhost:4096/");
 assert.deepEqual(JSON.parse(localhost.get(key)), expected);
