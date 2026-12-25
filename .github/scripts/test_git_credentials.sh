@@ -41,8 +41,12 @@ fi
 test "$*" = 'auth git-credential get'
 input=$(cat)
 printf '%s\n' "$input" | grep -Fxq 'host=gitlab.arran.net.au'
-printf '%s\n' "$input" | grep -Fxq 'username=oauth2'
-printf 'username=oauth2\npassword=synthetic-glab-value\n'
+# GLab supplies its configured username and rejects any different one
+# requested by Git, as in its auth git-credential implementation.
+account="${MOCK_GLAB_USER:-fixture-glab-user}"
+requested=$(printf '%s\n' "$input" | sed -n 's/^username=//p')
+[ -z "$requested" ] || [ "$requested" = "$account" ] || exit 1
+printf 'username=%s\npassword=synthetic-glab-value\n' "$account"
 MOCK
 chmod +x "$tmp/glab fixture"
 
@@ -119,7 +123,7 @@ assert_gh
 for headless in true false; do
     render "$headless" /fixture/oauth /fixture/libsecret '' "$tmp/gh" "$tmp/glab fixture"
     output="$(fill gitlab.arran.net.au)"
-    grep -Fxq 'username=oauth2' <<< "$output"
+    grep -Fxq 'username=fixture-glab-user' <<< "$output"
     grep -Fxq 'password=synthetic-glab-value' <<< "$output"
     assert_gh
 done
@@ -127,6 +131,20 @@ render false '' '' /fixture/manager "$tmp/gh" "$tmp/glab fixture"
 output="$(fill gitlab.arran.net.au)"
 grep -Fxq 'password=synthetic-glab-value' <<< "$output"
 assert_gh
+
+# Authentication identity comes from GLab, not a username in the template.
+output="$(MOCK_GLAB_USER=another-fixture-user fill gitlab.arran.net.au)"
+grep -Fxq 'username=another-fixture-user' <<< "$output"
+grep -Fxq 'password=synthetic-glab-value' <<< "$output"
+# Reproduce the original configuration's failure with the faithful helper.
+git config --global credential.https://gitlab.arran.net.au.username oauth2
+if fill gitlab.arran.net.au >/dev/null 2>&1; then
+    echo 'Expected GLab to reject a forced mismatched username' >&2
+    exit 1
+fi
+git config --global --unset credential.https://gitlab.arran.net.au.username
+output="$(fill gitlab.arran.net.au)"
+grep -Fxq 'username=fixture-glab-user' <<< "$output"
 
 # A repository-local helper reset (as used by etckeeper) remains authoritative.
 git init -q "$tmp/local-repo"

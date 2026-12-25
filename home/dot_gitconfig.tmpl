@@ -95,7 +95,6 @@
 {{ if index . "glabLocation" }}
   helper =
   helper = {{ printf "%q" (printf "!%q auth git-credential" (index . "glabLocation")) }}
-  username = oauth2
 {{ else }}
   gitLabAuthModes = pat
 {{ end }}
