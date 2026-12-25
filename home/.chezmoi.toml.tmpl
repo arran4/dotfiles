@@ -597,11 +597,12 @@
         {{- end -}}
 {{- end -}}
 
+{{- $ghVersion := "" -}}
 {{- if not (stat $ghLocation ) -}}
         {{- writeToStdout "Can't find GitHub CLI (gh): https://cli.github.com/manual/installation \n" -}}
 {{- else -}}
-        {{- $ghVersion := trim (output $ghLocation "--version" | regexFind "^gh version [0-9]+\\.[0-9]+\\.[0-9]+") -}}
-        {{- writeToStdout (printf "GitHub CLI installed at %s (%s)\n" $ghLocation $ghVersion) -}}
+        {{- $ghVersion = trimPrefix "gh version " (trim (output $ghLocation "--version" | regexFind "^gh version [0-9]+\\.[0-9]+\\.[0-9]+([[:space:]]|$)")) -}}
+        {{- writeToStdout (printf "GitHub CLI installed at %s (%s)\n" $ghLocation ($ghVersion | default "unknown version")) -}}
 {{- end -}}
 
 {{- if eq $flutterLocation "" -}}
@@ -802,6 +803,7 @@
         golangciLintLocation="{{$golangciLintLocation}}"
         glabLocation="{{$glabLocation}}"
         ghLocation="{{$ghLocation}}"
+        ghVersion="{{$ghVersion}}"
         ksshaskpassLocation="{{$ksshaskpassLocation}}"
         gitTagIncLocation="{{$gitTagIncLocation}}"
         rarLocation="{{$rarLocation}}"

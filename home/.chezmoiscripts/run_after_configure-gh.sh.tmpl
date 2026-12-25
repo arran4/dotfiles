@@ -1,13 +1,10 @@
-{{- if ne .chezmoi.os "windows" -}}
+{{- $ghVersion := index . "ghVersion" | default "" -}}
+{{- $ghLocation := index . "ghLocation" | default "" -}}
+{{- if and (ne .chezmoi.os "windows") $ghLocation (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" $ghVersion) (semverCompare ">=2.103.0" $ghVersion) -}}
 #!/bin/sh
 set -eu
 
-# Apply only to the normal interactive/root homes, not service profiles or
-# alternate destinations (e.g. CI's temporary chezmoi home).
-case "${CHEZMOI_USERNAME:-}" in
-  arran|root) ;;
-  *) exit 0 ;;
-esac
+# Only configure the current account's regular home, not an alternate profile.
 [ "${CHEZMOI_DEST_DIR:-}" = "${HOME:-}" ] || exit 0
 [ "${CHEZMOI_HOME_DIR:-}" = "${HOME:-}" ] || exit 0
 [ -z "${GH_CONFIG_DIR:-}" ] || exit 0
@@ -16,21 +13,7 @@ case "${XDG_CONFIG_HOME:-$HOME/.config}" in
   *) exit 0 ;;
 esac
 
-# Use the same gh executable as the Git helper when available, and check
-# the actual version on each apply so upgrades need no chezmoi re-init.
-gh_path={{ (index . "ghLocation" | default "") | replace "'" "'\\''" | printf "'%s'" }}
-[ -x "$gh_path" ] || gh_path=$(command -v gh) || exit 0
-version=$("$gh_path" --version 2>/dev/null) || exit 0
-if ! printf '%s\n' "$version" | awk '
-  NR == 1 && $1 == "gh" && $2 == "version" && $3 ~ /^[0-9]+\.[0-9]+\.[0-9]+$/ {
-    split($3, v, ".")
-    supported = v[1] > 2 || (v[1] == 2 && v[2] >= 103)
-  }
-  END { exit !supported }
-'; then
-  exit 0
-fi
-
-# This changes one global CLI preference; gh retains its other configuration.
+gh_path={{ $ghLocation | replace "'" "'\\''" | printf "'%s'" }}
+[ -x "$gh_path" ] || exit 0
 "$gh_path" config set expiring_credentials enabled
 {{ end -}}
