@@ -1,0 +1,19 @@
+{{- $ghVersion := index . "ghVersion" | default "" -}}
+{{- $ghLocation := index . "ghLocation" | default "" -}}
+{{- if and (ne .chezmoi.os "windows") $ghLocation (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+$" $ghVersion) (semverCompare ">=2.103.0" $ghVersion) -}}
+#!/bin/sh
+set -eu
+
+# Only configure the current account's regular home, not an alternate profile.
+[ "${CHEZMOI_DEST_DIR:-}" = "${HOME:-}" ] || exit 0
+[ "${CHEZMOI_HOME_DIR:-}" = "${HOME:-}" ] || exit 0
+[ -z "${GH_CONFIG_DIR:-}" ] || exit 0
+case "${XDG_CONFIG_HOME:-$HOME/.config}" in
+  "$HOME"/*) ;;
+  *) exit 0 ;;
+esac
+
+gh_path={{ $ghLocation | replace "'" "'\\''" | printf "'%s'" }}
+[ -x "$gh_path" ] || exit 0
+"$gh_path" config set expiring_credentials enabled
+{{ end -}}

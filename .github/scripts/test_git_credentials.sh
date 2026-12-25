@@ -184,4 +184,59 @@ for mode in blank missing; do
     fi
 done
 test -z "$(GITLAB_CLIENT_ID=fixture-override MOCK_GLAB_ID=missing sh "$tmp/glab-check")"
+# The detected version gates a single account-local configuration operation.
+gh_hook="$repo/home/.chezmoiscripts/run_after_configure-gh.sh.tmpl"
+mock_gh="$tmp/gh preference"
+cat > "$mock_gh" <<'MOCK'
+#!/bin/sh
+set -eu
+test "$*" = 'config set expiring_credentials enabled'
+printf 'expiring_credentials: enabled\n' >> "$XDG_CONFIG_HOME/gh/config.yml"
+MOCK
+chmod +x "$mock_gh"
+
+render_gh_hook() {
+    "$chezmoi" --config "$tmp/chezmoi.toml" \
+        --source "$tmp/source" --destination "$HOME" \
+        execute-template --override-data "$(printf '{"ghLocation":"%s","ghVersion":"%s"}' "$1" "$2")" \
+        < "$gh_hook" > "$tmp/gh-hook"
+    sh -n "$tmp/gh-hook"
+}
+export CHEZMOI_HOME_DIR="$HOME" CHEZMOI_DEST_DIR="$HOME"
+unset GH_CONFIG_DIR
+mkdir -p "$XDG_CONFIG_HOME/gh"
+printf 'github.com:\n  user: fixture\n' > "$tmp/hosts.expected"
+cp "$tmp/hosts.expected" "$XDG_CONFIG_HOME/gh/hosts.yml"
+printf 'git_protocol: https\n' > "$tmp/config.expected"
+cp "$tmp/config.expected" "$XDG_CONFIG_HOME/gh/config.yml"
+
+for version in '' 2.102.9 unknown 2.103.0-rc.1; do
+    render_gh_hook "$mock_gh" "$version"
+    test ! -s "$tmp/gh-hook"
+done
+render_gh_hook "$mock_gh" 2.103.0
+GH_CONFIG_DIR="$tmp/alternate" sh "$tmp/gh-hook"
+CHEZMOI_DEST_DIR="$tmp/alternate" sh "$tmp/gh-hook"
+XDG_CONFIG_HOME="$tmp/alternate" sh "$tmp/gh-hook"
+render_gh_hook "$tmp/missing-gh" 2.103.0
+sh "$tmp/gh-hook"
+cmp "$tmp/config.expected" "$XDG_CONFIG_HOME/gh/config.yml"
+test ! -e "$tmp/alternate"
+
+render_gh_hook "$mock_gh" 2.103.0
+CHEZMOI_USERNAME=fixture sh "$tmp/gh-hook"
+grep -Fxq 'expiring_credentials: enabled' "$XDG_CONFIG_HOME/gh/config.yml"
+grep -Fxq 'git_protocol: https' "$XDG_CONFIG_HOME/gh/config.yml"
+cmp "$tmp/hosts.expected" "$XDG_CONFIG_HOME/gh/hosts.yml"
+
+# Exercise the real CLI without signing in or accessing other accounts.
+if command -v gh >/dev/null && gh config --help | grep -q expiring_credentials; then
+    cp "$tmp/config.expected" "$XDG_CONFIG_HOME/gh/config.yml"
+    render_gh_hook "$(command -v gh)" 2.103.0
+    sh "$tmp/gh-hook"
+    test "$(gh config get expiring_credentials)" = enabled
+    test "$(gh config get git_protocol)" = https
+    cmp "$tmp/hosts.expected" "$XDG_CONFIG_HOME/gh/hosts.yml"
+fi
+
 echo 'Git credential configuration regression tests passed'
